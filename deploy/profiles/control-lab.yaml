@@ -24,6 +24,7 @@ compose:
     - ctem
     - sso
     - itops
+    - object   # MinIO opt-in; Core lab uses CH local cold disk
 
 sizing:
   min_vcpu: 4
@@ -33,15 +34,13 @@ sizing:
   mem_limits_gib:
     kafka: 1.25
     clickhouse: 2.5
-    minio: 0.5
     go_services_total: ~2.5
-    os_docker_headroom: ~1.0
+    os_docker_headroom: ~1.5
 
 core_services:
   - kafka
   - kafka-init
   - clickhouse
-  - minio
   - ingest-gateway
   - event-writer
   - control-plane
@@ -51,8 +50,10 @@ core_services:
   - ticket-stub
 
 portal:
-  path: /ui/portal/
+  path: /ui/control/
   port: 8090
+  tls: required
+  client_cert: deploy/tls/agent.crt
   access: ssh-tunnel-or-tailscale
 
 agent:

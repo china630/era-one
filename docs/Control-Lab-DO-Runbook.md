@@ -1,6 +1,6 @@
 # ERA Control — Lab on DigitalOcean (FRA / ~8 GiB)
 
-**Назначение:** tech-eval для технаря (Core + portal + 1 агент).  
+**Назначение:** tech-eval для технаря (Core + UI + 1 агент).  
 **Не является** field pilot / Pilot-ready / AC2 10k. Канон sizing — 16+ GiB (`deploy/prod/README.md`).
 
 | Артефакт | Путь |
@@ -13,8 +13,8 @@
 
 - Droplet: Ubuntu, Docker + Compose, UFW 22 (и при необходимости tunnel-only).
 - **Не публиковать** наружу: 9092, 8123, 9000, 9001, 5432, 8090, 50051.
-- Доступ к portal: SSH local-forward или Tailscale.
-- Ветка репо: `main` (или коммит с Lab Lite).
+- Доступ к UI: SSH local-forward или Tailscale.
+- Ветка репо: `main`.
 - После первого зелёного healthz — snapshot DO.
 
 ## 1. Clone + TLS
@@ -22,15 +22,17 @@
 ```bash
 git clone <repo-url> /opt/era-one
 cd /opt/era-one
-git checkout main   # или указанный lab-коммит
+git checkout main
+git pull
 
-# TLS для ingest/control-plane (dev-CA)
-# Windows workstation:  pwsh -File scripts/gen-dev-tls.ps1
-# Linux droplet (если скрипт bash): см. deploy/tls/README.md
-ls deploy/tls/server.crt deploy/tls/ca.crt
+# TLS для ingest/control-plane/detection (dev-CA)
+# На рабочей машине:  pwsh -File scripts/gen-dev-tls.ps1
+# Скопировать deploy/tls/* на сервер (не коммитить ключи).
+ls deploy/tls/server.crt deploy/tls/ca.crt deploy/tls/agent.crt deploy/tls/agent.key
 ```
 
-Если `gen-dev-tls` только под PowerShell — сгенерировать на рабочей машине и скопировать `deploy/tls/*` на сервер (не коммитить ключи).
+Lab overlay запускает ingest/detection от `user: "0:0"`, чтобы читать ключи mode 600.  
+На хосте ключи можно оставить 600 (предпочтительно).
 
 ## 2. Подъём Lab Lite
 
@@ -42,10 +44,12 @@ docker compose \
   up -d --build
 ```
 
-**Запрещено на 8 ГБ:** `--profile scale|pg|perimeter|pam|observe|resolve|connected|ctem|sso|itops`.
+**Запрещено на 8 ГБ:**  
+`--profile scale|pg|perimeter|pam|observe|resolve|connected|ctem|sso|itops|object`
 
-Лицензия lab: overlay ставит `ERA_LICENSE_DEV=1` на CP/ingest/ai-core.  
-**Не** задавать на платформе `ERA_PRODUCTION=1` / `ERA_LICENSE_STRICT=1` без настоящего токена.
+MinIO в lab **не стартует** (profile `object`). CH cold — локальный disk.  
+Лицензия lab: `ERA_LICENSE_DEV=1` на CP/ingest/ai-core.  
+**Не** задавать на платформе `ERA_PRODUCTION=1` / `ERA_LICENSE_STRICT=1` без токена.
 
 Ориентир RAM (mem_limit):
 
@@ -53,80 +57,94 @@ docker compose \
 |---|---:|
 | kafka | 1280m (heap 768m) |
 | clickhouse | 2560m (+ lab_memory.xml 2 GiB) |
-| minio | 512m |
 | ingest / writer / ai-core | 384m each |
 | control-plane / detection | 512m each |
 | soar | 256m |
 | ticket-stub | 64m |
 
-## 3. Healthz
+## 3. Healthz (HTTPS + client cert)
 
-С дроплета:
+С дроплета (TLS включён через `ERA_TLS_*` в compose):
 
 ```bash
-curl -sf http://127.0.0.1:8090/healthz && echo CP_OK
+CERT=deploy/tls/agent.crt
+KEY=deploy/tls/agent.key
+CA=deploy/tls/ca.crt
+
+curl -sf --cacert "$CA" --cert "$CERT" --key "$KEY" \
+  https://127.0.0.1:8090/healthz && echo CP_OK
 curl -sf http://127.0.0.1:8089/healthz && echo WRITER_OK
-curl -sf http://127.0.0.1:8082/healthz && echo INGEST_OK
+# ingest HTTP также может быть под TLS:
+curl -sf --cacert "$CA" --cert "$CERT" --key "$KEY" \
+  https://127.0.0.1:8082/healthz && echo INGEST_OK \
+  || curl -sf http://127.0.0.1:8082/healthz && echo INGEST_HTTP_OK
 curl -sf http://127.0.0.1:8091/healthz && echo AI_OK
 curl -sf http://127.0.0.1:8092/healthz && echo SOAR_OK
+
 docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.control-lab.yml ps
 free -h
 ```
 
-Portal (с ноутбука через tunnel):
+## 4. UI
+
+С ноутбука:
 
 ```bash
-ssh -L 8090:127.0.0.1:8090 -L 50051:127.0.0.1:50051 root@209.38.247.136
-# browser: http://127.0.0.1:8090/ui/portal/
+ssh -L 8090:127.0.0.1:8090 -L 50051:127.0.0.1:50051 root@<DROPLET_IP>
 ```
 
-## 4. Агент (1 endpoint)
+Браузер / curl:
 
-Агент лучше на **отдельной** маленькой VM/ноуте. Если только FRA — можно на том же хосте, но следить за RAM.
+- **Control shell:** `https://127.0.0.1:8090/ui/control/`
+- Импорт client cert (`agent.crt` + `agent.key`) или `-k` только для smoke (хуже для demo).
+
+Канон пути — **`/ui/control/`** (не `/ui/portal/`).
+
+## 5. Агент (1 endpoint)
+
+Агент лучше на **отдельной** VM. На FRA — следить за RAM.
 
 ### Linux
 
 ```bash
 export ERA_PRODUCTION=1
-export ERA_GATEWAY_ADDR=http://127.0.0.1:50051   # или IP платформы в VPC / tunnel
-export ERA_CONTROL_PLANE_URL=http://127.0.0.1:8090
+export ERA_GATEWAY_ADDR=http://127.0.0.1:50051   # или https://… при mTLS агента
+export ERA_CONTROL_PLANE_URL=https://127.0.0.1:8090
+export ERA_TLS_CA=/path/to/ca.crt
+export ERA_TLS_CLIENT_CERT=/path/to/agent.crt
+export ERA_TLS_CLIENT_KEY=/path/to/agent.key
 export ERA_AUDIT_LOG=/var/log/audit/audit.log
-# бинарь: cargo build -r -p era-agent  или артефакт из CI
 ./era-agent
 ```
 
-Install helper: [`deploy/agent/install-linux.sh`](../deploy/agent/install-linux.sh).
+Install: [`deploy/agent/install-linux.sh`](../deploy/agent/install-linux.sh).
 
 ### Windows
 
 ```powershell
 $env:ERA_PRODUCTION = "1"
 $env:ERA_GATEWAY_ADDR = "http://127.0.0.1:50051"
-$env:ERA_CONTROL_PLANE_URL = "http://127.0.0.1:8090"
-# Sysmon / JSONL — см. Install-Guide-GA.md
+$env:ERA_CONTROL_PLANE_URL = "https://127.0.0.1:8090"
+# Sysmon / JSONL — Install-Guide-GA.md
 .\era-agent.exe
 ```
 
-Install helper: [`deploy/agent/install-windows.ps1`](../deploy/agent/install-windows.ps1).
-
 Бюджет агента: CPU < 2%, RAM < 150 МБ (ADR-0009).
 
-## 5. Air-gap posture (lab)
+## 6. Air-gap posture (lab)
 
-- Egress с платформы: по возможности deny (кроме вашего admin path).
-- Нет внешних SaaS URL в env compose.
-- Offline license story: lab = `ERA_LICENSE_DEV`; партнёрский показ позже — настоящий Ed25519 token.
+- Egress с платформы: deny по возможности.
+- Нет внешних SaaS URL в env.
+- Lab license = `ERA_LICENSE_DEV`; партнёрам позже — Ed25519 token.
 - SMTP :25 на DO заблокирован — для Control lab не нужен.
 
-## 6. Когда resize → 16 ГБ
+## 7. Когда resize → 16 ГБ
 
-Если OOM, swap thrash, или технарь гоняет больше телеметрии:
-
-1. Resize droplet → 8 vCPU / 16 GiB (диск можно не трогать для lab).
+1. Resize → 8 vCPU / 16 GiB.
 2. Убрать overlay: только `docker-compose.prod.yml`.
-3. Опционально вернуть retention Kafka 168h.
+3. При необходимости `--profile object` для MinIO (pinned image в prod.yml).
 
-## 7. Honesty
+## 8. Honesty
 
 | Утверждение | Статус |
 |---|---|

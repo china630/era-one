@@ -108,8 +108,10 @@ services:
       timeout: 5s
       retries: 15
 
+  # Cold-tier / provision blobs. Core lab can omit via control-lab overlay (profile object).
+  # Pin release: quay.io/minio/minio:latest requires login on some registries.
   minio:
-    image: minio/minio:latest
+    image: ${ERA_MINIO_IMAGE:-minio/minio:RELEASE.2024-12-18T13-15-44Z}
     container_name: era-prod-minio
     networks: [era-prod]
     ports:
@@ -121,6 +123,12 @@ services:
     command: server /data --console-address ":9001"
     volumes:
       - minio-prod-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   ingest-gateway:
     <<: *go-service-tls

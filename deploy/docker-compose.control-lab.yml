@@ -4,14 +4,15 @@
 # (deploy/prod/README.md, docs/Install-Guide-GA.md).
 #
 # From repo root:
-#   ./scripts/gen-dev-tls.ps1   # or gen-dev-tls.sh
+#   ./scripts/gen-dev-tls.ps1   # copy deploy/tls to server (do not commit keys)
 #   docker compose -f deploy/docker-compose.prod.yml \
 #                  -f deploy/docker-compose.control-lab.yml up -d --build
 #
-# Do NOT enable: scale | pg | perimeter | pam | observe | resolve | connected | ctem | sso
+# Do NOT enable: scale | pg | perimeter | pam | observe | resolve | connected | ctem | sso | itops | object
 #
-# Portal:  http://127.0.0.1:8090/ui/portal/  (SSH tunnel from laptop)
-# Agent:   ERA_GATEWAY_ADDR=http://<private-or-tunneled>:50051
+# UI (TLS + client cert from deploy/tls):
+#   https://127.0.0.1:8090/ui/control/   (SSH tunnel)
+# Agent gRPC:  ERA_GATEWAY_ADDR=https://…:50051  (or http if agent TLS off)
 #
 # Docs: docs/Control-Lab-DO-Runbook.md
 
@@ -23,7 +24,6 @@ services:
     mem_reservation: 768m
     environment:
       KAFKA_HEAP_OPTS: "-Xmx768m -Xms256m"
-      # Lab: shorter retention to spare disk on 154 GiB droplets
       KAFKA_LOG_RETENTION_HOURS: "48"
 
   clickhouse:
@@ -32,11 +32,15 @@ services:
     volumes:
       - ./clickhouse/lab_memory.xml:/etc/clickhouse-server/config.d/lab_memory.xml:ro
 
+  # Core lab does not need object store (CH cold is local disk). Opt-in: --profile object
   minio:
+    profiles: [object]
     mem_limit: 512m
     mem_reservation: 256m
 
   ingest-gateway:
+    # Dockerfile defaults to USER nobody; host TLS keys are often mode 600.
+    user: "0:0"
     mem_limit: 384m
     mem_reservation: 128m
     environment:
@@ -54,8 +58,15 @@ services:
       # Lab: do not set ERA_PRODUCTION / ERA_LICENSE_STRICT on the platform host
 
   detection-engine:
+    user: "0:0"
     mem_limit: 512m
     mem_reservation: 256m
+    volumes:
+      - ../data/national-iocs:/data/national-iocs:ro
+      - ../data/tip:/data/tip:ro
+    environment:
+      ERA_NATIONAL_IOCS: /data/national-iocs/patterns.json
+      ERA_STIX_BUNDLE: /data/tip/bundle.json
 
   ai-core:
     mem_limit: 384m
