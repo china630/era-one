@@ -1,0 +1,70 @@
+# ERA Control — Lab Lite (tech-eval / DO FRA ~8 GiB)
+# Product: era-control | Status: lab (not Pilot-ready / not field GA)
+# Compose: docker-compose.prod.yml + docker-compose.control-lab.yml
+
+schema_version: "1.0"
+id: era-control-lab
+product: era-control
+title: ERA Control Lab Lite
+status: lab
+
+compose:
+  files:
+    - deploy/docker-compose.prod.yml
+    - deploy/docker-compose.control-lab.yml
+  project_name: era-one-prod
+  forbidden_profiles:
+    - scale
+    - pg
+    - perimeter
+    - pam
+    - observe
+    - resolve
+    - connected
+    - ctem
+    - sso
+    - itops
+
+sizing:
+  min_vcpu: 4
+  min_ram_gib: 8
+  note: >
+    Tight fit; OOM risk under load or large retention. Partner / field demo → 16+ GiB.
+  mem_limits_gib:
+    kafka: 1.25
+    clickhouse: 2.5
+    minio: 0.5
+    go_services_total: ~2.5
+    os_docker_headroom: ~1.0
+
+core_services:
+  - kafka
+  - kafka-init
+  - clickhouse
+  - minio
+  - ingest-gateway
+  - event-writer
+  - control-plane
+  - detection-engine
+  - ai-core
+  - soar
+  - ticket-stub
+
+portal:
+  path: /ui/portal/
+  port: 8090
+  access: ssh-tunnel-or-tailscale
+
+agent:
+  crates: [era-agent, era-agent-core]
+  install:
+    windows: deploy/agent/install-windows.ps1
+    linux: deploy/agent/install-linux.sh
+  gateway_port: 50051
+
+docs:
+  - docs/Control-Lab-DO-Runbook.md
+  - docs/Install-Guide-GA.md
+  - deploy/prod/README.md
+
+editions_ref: editions-control.yaml

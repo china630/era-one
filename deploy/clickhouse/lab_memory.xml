@@ -1,0 +1,5 @@
+<!-- Control Lab (FRA 8 GiB): cap ClickHouse so Kafka + Go services fit. -->
+<clickhouse>
+    <max_server_memory_usage>2147483648</max_server_memory_usage>
+    <max_server_memory_usage_to_ram_ratio>0.4</max_server_memory_usage_to_ram_ratio>
+</clickhouse>

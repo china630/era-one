@@ -14,6 +14,8 @@ Single source of truth для on-prem / air-gap поставки.
 
 | [`control.yaml`](control.yaml) | ERA Control | `docker-compose.prod.yml` (default + optional profiles) |
 
+| [`control-lab.yaml`](control-lab.yaml) | ERA Control Lab Lite (~8 GiB) | `prod.yml` + `docker-compose.control-lab.yml` |
+
 | [`comms.yaml`](comms.yaml) | ERA Communications | standalone; shared platform + planned comms |
 
 | [`office.yaml`](office.yaml) | ERA Office | shared platform + docs engine (roadmap) |

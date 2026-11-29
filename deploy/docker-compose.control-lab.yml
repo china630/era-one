@@ -1,0 +1,72 @@
+# ERA Control — Lab Lite overlay for ~8 GiB RAM droplets (FRA tech-eval).
+#
+# NOT a field pilot / AC2 sizing profile. Canon pilot remains 16+ GiB
+# (deploy/prod/README.md, docs/Install-Guide-GA.md).
+#
+# From repo root:
+#   ./scripts/gen-dev-tls.ps1   # or gen-dev-tls.sh
+#   docker compose -f deploy/docker-compose.prod.yml \
+#                  -f deploy/docker-compose.control-lab.yml up -d --build
+#
+# Do NOT enable: scale | pg | perimeter | pam | observe | resolve | connected | ctem | sso
+#
+# Portal:  http://127.0.0.1:8090/ui/portal/  (SSH tunnel from laptop)
+# Agent:   ERA_GATEWAY_ADDR=http://<private-or-tunneled>:50051
+#
+# Docs: docs/Control-Lab-DO-Runbook.md
+
+name: era-one-prod
+
+services:
+  kafka:
+    mem_limit: 1280m
+    mem_reservation: 768m
+    environment:
+      KAFKA_HEAP_OPTS: "-Xmx768m -Xms256m"
+      # Lab: shorter retention to spare disk on 154 GiB droplets
+      KAFKA_LOG_RETENTION_HOURS: "48"
+
+  clickhouse:
+    mem_limit: 2560m
+    mem_reservation: 1536m
+    volumes:
+      - ./clickhouse/lab_memory.xml:/etc/clickhouse-server/config.d/lab_memory.xml:ro
+
+  minio:
+    mem_limit: 512m
+    mem_reservation: 256m
+
+  ingest-gateway:
+    mem_limit: 384m
+    mem_reservation: 128m
+    environment:
+      ERA_LICENSE_DEV: "1"
+
+  event-writer:
+    mem_limit: 384m
+    mem_reservation: 128m
+
+  control-plane:
+    mem_limit: 512m
+    mem_reservation: 256m
+    environment:
+      ERA_LICENSE_DEV: "1"
+      # Lab: do not set ERA_PRODUCTION / ERA_LICENSE_STRICT on the platform host
+
+  detection-engine:
+    mem_limit: 512m
+    mem_reservation: 256m
+
+  ai-core:
+    mem_limit: 384m
+    mem_reservation: 128m
+    environment:
+      ERA_LICENSE_DEV: "1"
+
+  soar:
+    mem_limit: 256m
+    mem_reservation: 128m
+
+  ticket-stub:
+    mem_limit: 64m
+    mem_reservation: 32m
