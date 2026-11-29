@@ -25,9 +25,11 @@ cd /opt/era-one
 git checkout main
 git pull
 
-# TLS для ingest/control-plane/detection (dev-CA)
+# TLS для ingest/control-plane/detection (dev-CA; SAN включает control-plane)
 # На рабочей машине:  pwsh -File scripts/gen-dev-tls.ps1
 # Скопировать deploy/tls/* на сервер (не коммитить ключи).
+# Если серт старый (без DNS:control-plane) — detection уже использует
+# ERA_TLS_SERVER_NAME=localhost; после refresh скрипта можно убрать override.
 ls deploy/tls/server.crt deploy/tls/ca.crt deploy/tls/agent.crt deploy/tls/agent.key
 ```
 

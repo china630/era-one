@@ -259,12 +259,15 @@ services:
       ERA_CH_USER: era
       ERA_CH_PASSWORD: ${ERA_CH_PASSWORD:-era_prod_pw}
       ERA_SIGMA_CORPUS: /data/sigma-corpus/rules
-      ERA_CONTROL_PLANE_URL: http://control-plane:8090
+      # CP serves HTTPS+mTLS (ERA_TLS_*); cpclient uses ERA_TLS_CA/client certs.
+      ERA_CONTROL_PLANE_URL: https://control-plane:8090
       ERA_DETECTION_AUTO_CASE: "1"
       ERA_CONSUMER_GROUP: era-detection-engine
       ERA_TLS_CA: /tls/ca.crt
       ERA_TLS_CLIENT_CERT: /tls/agent.crt
       ERA_TLS_CLIENT_KEY: /tls/agent.key
+      # Legacy lab SAN may be localhost-only until gen-dev-tls.ps1 refresh.
+      ERA_TLS_SERVER_NAME: ${ERA_TLS_SERVER_NAME:-localhost}
     volumes:
       - ../data/sigma-corpus:/data/sigma-corpus:ro
       - ./tls:/tls:ro

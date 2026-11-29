@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"era/services/platform/tlsutil"
 )
 
 type Client struct {
@@ -19,10 +21,14 @@ func New(base string) *Client {
 	if base == "" {
 		return nil
 	}
+	hc, err := tlsutil.HTTPClient(10 * time.Second)
+	if err != nil || hc == nil {
+		hc = &http.Client{Timeout: 10 * time.Second}
+	}
 	return &Client{
 		Base:   base,
 		Actor:  "era-service",
-		client: &http.Client{Timeout: 10 * time.Second},
+		client: hc,
 	}
 }
 

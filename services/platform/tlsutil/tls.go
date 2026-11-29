@@ -73,26 +73,16 @@ func (c ServerConfig) Listen(srv *http.Server) error {
 }
 
 type ClientConfig struct {
-	CAFile   string
-	CertFile string
-	KeyFile  string
+	CAFile     string
+	CertFile   string
+	KeyFile    string
+	ServerName string // optional; e.g. localhost when dialing compose hostname with legacy SAN
 }
 
 func (c ClientConfig) Load() (credentials.TransportCredentials, error) {
-	if c.CAFile == "" {
-		return nil, nil
-	}
-	pool, err := loadPool(c.CAFile)
-	if err != nil {
+	tcfg, err := c.TLSConfig()
+	if err != nil || tcfg == nil {
 		return nil, err
-	}
-	tcfg := &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
-	if c.CertFile != "" && c.KeyFile != "" {
-		cert, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile)
-		if err != nil {
-			return nil, err
-		}
-		tcfg.Certificates = []tls.Certificate{cert}
 	}
 	return credentials.NewTLS(tcfg), nil
 }
@@ -107,6 +97,9 @@ func (c ClientConfig) TLSConfig() (*tls.Config, error) {
 		return nil, err
 	}
 	tcfg := &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	if c.ServerName != "" {
+		tcfg.ServerName = c.ServerName
+	}
 	if c.CertFile != "" && c.KeyFile != "" {
 		cert, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile)
 		if err != nil {
@@ -144,9 +137,10 @@ func ServerFromEnv() ServerConfig {
 
 func ClientFromEnv() ClientConfig {
 	return ClientConfig{
-		CAFile:   os.Getenv("ERA_TLS_CA"),
-		CertFile: os.Getenv("ERA_TLS_CLIENT_CERT"),
-		KeyFile:  os.Getenv("ERA_TLS_CLIENT_KEY"),
+		CAFile:     os.Getenv("ERA_TLS_CA"),
+		CertFile:   os.Getenv("ERA_TLS_CLIENT_CERT"),
+		KeyFile:    os.Getenv("ERA_TLS_CLIENT_KEY"),
+		ServerName: os.Getenv("ERA_TLS_SERVER_NAME"),
 	}
 }
 

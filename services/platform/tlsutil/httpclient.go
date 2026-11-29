@@ -20,6 +20,9 @@ func HTTPClient(timeout time.Duration) (*http.Client, error) {
 		return nil, err
 	}
 	tcfg := &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	if cfg.ServerName != "" {
+		tcfg.ServerName = cfg.ServerName
+	}
 	if cfg.CertFile != "" && cfg.KeyFile != "" {
 		cert, err := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
 		if err != nil {
