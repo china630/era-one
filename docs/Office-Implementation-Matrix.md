@@ -1,6 +1,6 @@
 # ERA Office — Implementation Matrix (прослеживаемость)
 
-**Дата:** 31 июля 2026 г. (Projects `.eraj` Drive bind + docs import unique Drive name)  
+**Дата:** 13 августа 2026 г. (SSOT sync: edition Scaffold rollup = detail AC rows; Pilot-ready unchanged)  
 **Назначение:** PRD AC-O* → код → тест → **Scaffold BE only**.  
 **Готовность продукта (UI/TE/Pilot):** [`Office-Product-Readiness-Matrix.md`](Office-Product-Readiness-Matrix.md) — канон v1.3.  
 **Система:** [`Office-Acceptance-System.md`](products/Office-Acceptance-System.md)  
@@ -23,13 +23,13 @@
 | Издание | PRD AC | Scaffold | Pilot-ready | Edition |
 |---------|--------|----------|-------------|---------|
 | **ERA Drive** | AC-O3 | ✅ JWT-only + spoof 401 (lab) | [ ] RT-O09 | `mvp` (not ga) |
-| **ERA Documents** | AC-O1…O8 | **🟡** rollup (O1 lite ✅; O3 PutVersion + `edit_snapshot_reopen_same_id_content` ✅ lab; O2/O5–O8 ✅) | [ ] RT-O09 | `mvp` (not ga) |
-| **ERA Tables** | AC-T1…T8 | 🟡 goldens/calc ✅; JWT/token fail-closed ✅; WS debounce PutVersion + `ws_edit_flush_reopen_same_id_content` ✅ lab | [ ] field | `mvp` (not ga) |
-| **ERA Presentations** | AC-P1…P5 | 🟡 JWT/token fail-closed ✅; put_deck→PutVersion + reopen same id ✅ lab | [ ] field | `mvp` (not ga) |
-| **ERA Projects** | AC-PR1…PR4 | 🟡 CRUD/JWT + `.eraj` create/flush/reopen unit; soft defaults | [ ] field | `mvp` (not ga) |
+| **ERA Documents** | AC-O1…O8 | ✅ lab (O1 lite, not CRDT; O3 PutVersion + reopen; O2/O5–O8) | [ ] RT-O09 | `mvp` (not ga) |
+| **ERA Tables** | AC-T1…T8 | ✅ lab (goldens/calc; JWT fail-closed; T4 last-write, not Excel OT; PutVersion reopen) | [ ] field | `mvp` (not ga) |
+| **ERA Presentations** | AC-P1…P5 | ✅ lab (JWT fail-closed; put_deck PutVersion + reopen) | [ ] field | `mvp` (not ga) |
+| **ERA Projects** | AC-PR1…PR4 | ✅ lab (CRUD/JWT + `.eraj` flush/reopen; AC-PR4 fail-closed) | [ ] field | `mvp` (not ga) |
 | **ERA Office AI** | AC-AI1…AI3 | ✅ stub mode + JWT/license deny (lab) | [ ] field | `mvp` (not ga) |
 
-*Not* a full-green Scaffold rollup (канон v1.2 §3.4). Edition Drive ✅ lab; Documents/Tables/Presentations/Projects rollup 🟡. Pilot-ready / RT-O09 / `ga` remain open.
+Scaffold rollup = worst of **detail AC rows** (all ✅ lab). This is **not** Product Readiness: UI/TE/Pilot → [`Office-Product-Readiness-Matrix.md`](Office-Product-Readiness-Matrix.md). Pilot-ready / RT-O09 / `ga` remain open. Field-intent stays `[ ]` even when lab Scaffold is ✅.
 
 ---
 
@@ -73,7 +73,7 @@
 
 | Компонент | Путь | Proof | Scaffold | Pilot-ready | Note |
 |-----------|------|-------|----------|-------------|------|
-| fuzz smoke | docs-engine | CI | ✅ | [ ] | Smoke; expand corpus before Pilot |
+| fuzz smoke | docs-engine | `fuzz_docx_smoke` + `fuzz_docx_smoke_zip_local_header` | ✅ | [ ] | Smoke in CI gate; full `cargo fuzz` soak optional nightly (O-5 spec) |
 
 ### AC-O7 — Без office-documents → 403
 
@@ -96,7 +96,7 @@
 | AC-T1 create/Drive/reopen | get_table Drive reload + ws create; `ws_edit_flushes_to_drive`; `ws_edit_flush_reopen_same_id_content`; `get_table_rejects_cross_tenant`; expired JWT 401 | ✅ | JWT/tenant ✅; WS→PutVersion flush ✅; reopen same id content ✅ lab (field RT open) |
 | AC-T2 SUM | `calc_*` | ✅ | |
 | AC-T3 xlsx golden | `golden_xlsx` | ✅ | |
-| AC-T4 2-client cells | `ws_sheet_coedit` + JWT | 🟡 | Fan-out co-edit; not OT |
+| AC-T4 2-client cells | `ws_sheet_coedit` + `ws_same_cell_last_write_wins` + JWT; UI/API `sync_mode` honesty | ✅ lab | Fan-out / last-write lab; **not** Excel OT |
 | AC-T5 Drive-only | drive_bind fail-closed + WS debounce `put_erat(…, Some(id))` → `/versions` | ✅ | Token required ✅; flush PutVersion ✅ lab |
 | AC-T6 Zero GPL | SBOM | ✅ | |
 | AC-T7 license 403 | `tables_create_without_license_403`, `license_denied_when_era_env_production_*` | ✅ | Fail-closed under prod-like env; lab DEV only outside |
@@ -124,7 +124,7 @@
 | AC-PR2 | Postgres or memory + migration | store + migrate | ✅ | legacy tenant board; `.eraj` also Drive JSON |
 | AC-PR3 | Drive deep-link field | `drive_object_id` on tasks | ✅ | |
 | AC-PR3b | Native `.eraj` in Drive | `TestErajCreateFlushReopenSameID` + MIME `application/vnd.era.eraj` | ✅ lab | proto `DRIVE_CONTENT_FORMAT_ERAJ` / `DOCUMENT_FORMAT_ERAJ`; New project in Drive UI |
-| AC-PR4 | JWT + license 401/403 | `TestProjectsWithout*` | 🟡 | Unit OK; soft defaults / staging identity |
+| AC-PR4 | JWT + license 401/403 | `TestProjectsWithout*` + expired/invalid/empty-secret + `ERA_PROJECTS_DEV` lab | ✅ lab | Fail-closed without JWT; production ignores dev flag |
 
 ### Docs import (Drive name)
 

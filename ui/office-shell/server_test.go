@@ -107,9 +107,9 @@ func TestHandlerServesLoginAssets(t *testing.T) {
 	rec := httptest.NewRecorder()
 	Handler().ServeHTTP(rec, req)
 	body := rec.Body.String()
-	for _, want := range []string{"inferProduct", "data-product", "ERA Communications"} {
+	for _, want := range []string{"inferProduct", "data-product", "ERA Communications", "startsWith('//')", "safeNext"} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("login.js missing product tint contract %q", want)
+			t.Fatalf("login.js missing product tint / open-redirect contract %q", want)
 		}
 	}
 	req = httptest.NewRequest(http.MethodGet, "/login.css", nil)

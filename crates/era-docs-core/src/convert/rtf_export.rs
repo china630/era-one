@@ -70,7 +70,14 @@ fn emit_spans(body: &mut String, block: &Block) {
         if span.strike {
             body.push_str(r"\strike ");
         }
+        if let Some(pt) = span.font_size_pt {
+            // RTF \fs is half-points
+            body.push_str(&format!(r"\fs{} ", pt.saturating_mul(2).max(2)));
+        }
         body.push_str(&rtf_escape(&span.text));
+        if span.font_size_pt.is_some() {
+            body.push_str(r"\fs24 ");
+        }
         if span.strike {
             body.push_str(r"\strike0 ");
         }
@@ -94,10 +101,17 @@ pub fn export_rtf(doc: &EradDocument) -> Vec<u8> {
         body.push_str(&rtf_escape(&doc.header.text));
         body.push_str(r"}\par ");
     }
+    let mut ordered_n: u32 = 0;
     for block in &doc.blocks {
         match block.block_type {
-            BlockType::PageBreak => {
+            BlockType::PageBreak | BlockType::SectionBreak => {
                 body.push_str(r"\page ");
+                ordered_n = 0;
+                continue;
+            }
+            BlockType::ColumnBreak => {
+                body.push_str(r"\column ");
+                ordered_n = 0;
                 continue;
             }
             BlockType::Image => {
@@ -114,41 +128,62 @@ pub fn export_rtf(doc: &EradDocument) -> Vec<u8> {
                 };
                 body.push_str(r"\par ");
                 body.push_str(&rtf_escape(&stub));
+                ordered_n = 0;
                 continue;
             }
             BlockType::Table => {
                 emit_table(&mut body, block);
+                ordered_n = 0;
                 continue;
             }
             BlockType::Toc => {
                 let t: String = block.inlines.iter().map(|i| i.text.as_str()).collect();
                 body.push_str(r"\par ");
                 body.push_str(&rtf_escape(&t));
+                ordered_n = 0;
                 continue;
             }
             BlockType::Bookmark => {
                 let name = block.bookmark_name.as_deref().unwrap_or("bookmark");
                 body.push_str(r"\par ");
                 body.push_str(&rtf_escape(&format!("[{name}]")));
+                ordered_n = 0;
                 continue;
             }
             _ => {}
         }
         if matches!(block.block_type, BlockType::Heading) {
+            ordered_n = 0;
             let lvl = block.heading_level.max(1).min(6);
             let fs = 36 - (lvl.saturating_sub(1) * 4);
             body.push_str(&format!(r"\par\b\fs{fs} "));
         } else if matches!(block.block_type, BlockType::TextBox) {
+            ordered_n = 0;
             body.push_str(r"\par\box\brdrs ");
         } else if matches!(block.block_type, BlockType::ListItem) {
-            let bullet = match block.list_type {
-                Some(ListType::Ordered) => r"\par\pntext 1. ",
-                _ => r"\par\bullet ",
-            };
-            body.push_str(bullet);
+            let level = block.list_level.min(8);
+            let li = level * 360;
+            let fi = -180i32;
+            body.push_str(&format!(r"\par\li{li}\fi{fi} "));
+            match block.list_type {
+                Some(ListType::Ordered) => {
+                    if block.list_restart || ordered_n == 0 {
+                        ordered_n = 1;
+                    } else {
+                        ordered_n += 1;
+                    }
+                    body.push_str(&format!("{ordered_n}. "));
+                }
+                _ => {
+                    ordered_n = 0;
+                    body.push_str(r"\bullet ");
+                }
+            }
         } else if block.style_name.as_deref() == Some("horizontal_line") {
+            ordered_n = 0;
             body.push_str(r"\par\brdrb\brdrs\brdrw10\brsp20 ");
         } else {
+            ordered_n = 0;
             body.push_str(r"\par ");
         }
         emit_spans(&mut body, block);
@@ -188,7 +223,15 @@ mod tests {
             image_url: None,
             bookmark_name: None,
             lang: None,
+            box_width_pct: None,
+            image_wrap: None,
+            image_width_pct: None,
             table_cells: None,
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
             inlines,
         }
     }
@@ -204,6 +247,54 @@ mod tests {
         assert!(s.contains(r"{\rtf1"));
         assert!(s.contains("Hello RTF"));
         assert!(s.contains(r"\b "));
+    }
+
+    #[test]
+    fn export_rtf_wave_d_font_size_and_list() {
+        let mut doc = EradDocument::empty();
+        let mut span = InlineSpan::plain("Sized");
+        span.font_size_pt = Some(18);
+        span.bold = true;
+        let mut list = blk(
+            "li",
+            BlockType::ListItem,
+            vec![InlineSpan::plain("Item one")],
+        );
+        list.list_type = Some(crate::model::ListType::Bullet);
+        doc.blocks = vec![blk("p", BlockType::Paragraph, vec![span]), list];
+        let bytes = export_rtf(&doc);
+        let s = String::from_utf8_lossy(&bytes);
+        assert!(s.contains(r"\fs36 "), "18pt → \\fs36: {s}");
+        assert!(s.contains("Sized"));
+        assert!(s.contains(r"\bullet "));
+        assert!(s.contains("Item one"));
+    }
+
+    #[test]
+    fn export_rtf_wave_e_ordered_list_level_restart() {
+        let mut doc = EradDocument::empty();
+        let mut a = blk("a", BlockType::ListItem, vec![InlineSpan::plain("One")]);
+        a.list_type = Some(crate::model::ListType::Ordered);
+        let mut b = blk("b", BlockType::ListItem, vec![InlineSpan::plain("Two")]);
+        b.list_type = Some(crate::model::ListType::Ordered);
+        let mut c = blk("c", BlockType::ListItem, vec![InlineSpan::plain("Nested")]);
+        c.list_type = Some(crate::model::ListType::Ordered);
+        c.list_level = 1;
+        let mut d = blk("d", BlockType::ListItem, vec![InlineSpan::plain("Restart")]);
+        d.list_type = Some(crate::model::ListType::Ordered);
+        d.list_restart = true;
+        doc.blocks = vec![a, b, c, d];
+        let bytes = export_rtf(&doc);
+        let s = String::from_utf8_lossy(&bytes);
+        assert!(s.contains("1. "), "first item: {s}");
+        assert!(s.contains("2. "), "second item: {s}");
+        assert!(s.contains(r"\li360"), "level indent: {s}");
+        assert!(s.contains("1. Restart") || s.contains("Restart"), "restart: {s}");
+        // After restart the number should be 1 again.
+        assert!(
+            s.matches("1. ").count() >= 2,
+            "expected restart to 1: {s}"
+        );
     }
 
     /// Golden: fixed EradDocument → key substrings in RTF bytes.

@@ -1,41 +1,29 @@
 package sync
 
 import (
-	"fmt"
 	"net"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"era/services/comms/internal/imapclient"
+	"era/services/comms/mail-connect/internal/vault"
 )
 
+var defaultVault vault.Vault = vault.FromEnv()
+
+// SetVault replaces the package resolver (tests).
+func SetVault(v vault.Vault) {
+	if v == nil {
+		defaultVault = vault.FromEnv()
+		return
+	}
+	defaultVault = v
+}
+
 // ResolvePassword — vault/env lookup for password_ref (air-gap: no plaintext in API).
-// Supports: env:NAME, vault://NAME → ERA_CONNECT_SECRET_NAME, or raw ERA_CONNECT_SECRET_<NAME>.
 func ResolvePassword(ref string) (string, error) {
-	ref = strings.TrimSpace(ref)
-	if ref == "" {
-		return "", fmt.Errorf("empty password_ref")
-	}
-	if strings.HasPrefix(ref, "env:") {
-		v := os.Getenv(ref[4:])
-		if v == "" {
-			return "", fmt.Errorf("env %s empty", ref[4:])
-		}
-		return v, nil
-	}
-	name := ref
-	name = strings.TrimPrefix(name, "vault://")
-	name = strings.TrimPrefix(name, "secret://")
-	key := "ERA_CONNECT_SECRET_" + strings.ToUpper(strings.ReplaceAll(name, "-", "_"))
-	if v := os.Getenv(key); v != "" {
-		return v, nil
-	}
-	if v := os.Getenv("ERA_CONNECT_SECRET_" + name); v != "" {
-		return v, nil
-	}
-	return "", fmt.Errorf("secret not found for ref %q (set %s)", ref, key)
+	return defaultVault.Resolve(ref)
 }
 
 // Dialer — injectable for tests.

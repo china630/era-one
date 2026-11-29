@@ -85,10 +85,10 @@ type Object struct {
 
 // Version is one immutable blob revision.
 type Version struct {
-	Version   int32
-	BlobKey   string
-	SizeBytes int64
-	CreatedAt time.Time
+	Version   int32     `json:"version"`
+	BlobKey   string    `json:"blob_key,omitempty"`
+	SizeBytes int64     `json:"size_bytes"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // CreateObjectInput for uploads.

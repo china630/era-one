@@ -48,39 +48,47 @@
       .catch(() => setAuthStatus('ODT export failed', true));
   }
 
-  function insertSectionBreak() {
-    insertAfterSelected({
-      id: newId(),
-      block_type: 'section_break',
-      heading_level: 0,
-      inlines: [],
-    });
-    setAuthStatus('Section break inserted', false);
-  }
-
-  function renumberFootnotes() {
-    let n = 0;
+  function renumberNotes() {
+    let fn = 0;
+    let en = 0;
     (docState.blocks || []).forEach((b) => {
       if (b.block_type === 'footnote') {
-        n += 1;
-        b.bookmark_name = 'fn' + n;
+        fn += 1;
+        b.bookmark_name = 'fn' + fn;
+      } else if (b.block_type === 'endnote') {
+        en += 1;
+        b.bookmark_name = 'en' + en;
       }
     });
   }
 
-  async function insertFootnote() {
+  // Expose for Wave G delete/reorder
+  window.eraRenumberNotes = renumberNotes;
+
+  function renumberFootnotes() {
+    renumberNotes();
+  }
+
+  async function insertNote(kind) {
+    const isEnd = kind === 'endnote';
     const note = await EraOfficeShell.promptText({
-      title: 'Insert footnote',
-      label: 'Footnote text',
-      value: 'Footnote',
+      title: isEnd ? 'Insert endnote' : 'Insert footnote',
+      label: isEnd ? 'Endnote text' : 'Footnote text',
+      value: isEnd ? 'Endnote' : 'Footnote',
       multiline: true,
     });
     if (note == null || !note.trim()) return;
-    renumberFootnotes();
-    const mark =
-      'fn' + ((docState.blocks || []).filter((b) => b.block_type === 'footnote').length + 1);
+    renumberNotes();
+    const count = (docState.blocks || []).filter((b) => b.block_type === kind).length + 1;
+    const mark = (isEnd ? 'en' : 'fn') + count;
     const sel = selectedBlock();
-    if (sel && sel.block.block_type !== 'footnote' && sel.block.block_type !== 'section_break') {
+    if (
+      sel &&
+      sel.block.block_type !== 'footnote' &&
+      sel.block.block_type !== 'endnote' &&
+      sel.block.block_type !== 'section_break' &&
+      sel.block.block_type !== 'column_break'
+    ) {
       pushUndo();
       const offs = selectionOffsetsInBlock(sel.el) || {
         start: blockText(sel.block).length,
@@ -107,12 +115,43 @@
     }
     insertAfterSelected({
       id: newId(),
-      block_type: 'footnote',
+      block_type: kind,
       heading_level: 0,
       bookmark_name: mark,
       inlines: [{ text: note.trim(), bold: false, italic: false, underline: false }],
     });
-    setAuthStatus('Footnote ' + mark + ' inserted — click marker or note to jump', false);
+    setAuthStatus(
+      (isEnd ? 'Endnote ' : 'Footnote ') + mark + ' inserted — click marker or note to jump (not page-foot placement)',
+      false
+    );
+  }
+
+  async function insertFootnote() {
+    return insertNote('footnote');
+  }
+
+  async function insertEndnote() {
+    return insertNote('endnote');
+  }
+
+  function insertColumnBreak() {
+    insertAfterSelected({
+      id: newId(),
+      block_type: 'column_break',
+      heading_level: 0,
+      inlines: [],
+    });
+    setAuthStatus('Column break inserted (whole-doc columns; not Word sections)', false);
+  }
+
+  function insertSectionBreak() {
+    insertAfterSelected({
+      id: newId(),
+      block_type: 'section_break',
+      heading_level: 0,
+      inlines: [],
+    });
+    setAuthStatus('Section break inserted (marker + soft page break on export; not Word sections)', false);
   }
 
   function ensureStyles() {
@@ -256,10 +295,33 @@
     setAuthStatus('Applied style ' + s.name, false);
   }
 
+  function fillStyleFromSelection() {
+    const sel = selectedBlock();
+    if (!sel) return setAuthStatus('Select a paragraph first', true);
+    const marks = blockMarks(sel.block);
+    const nameEl = document.getElementById('styleName');
+    if (nameEl && !(nameEl.value || '').trim()) {
+      nameEl.value = (sel.block.style_name && !/^h[1-6]$/i.test(sel.block.style_name)
+        ? sel.block.style_name
+        : 'Style ' + ((docState.styles || []).length + 1));
+    }
+    const fontEl = document.getElementById('styleFont');
+    const sizeEl = document.getElementById('styleSize');
+    const boldEl = document.getElementById('styleBold');
+    const italEl = document.getElementById('styleItalic');
+    if (fontEl) fontEl.value = marks.font_family || 'Arial';
+    if (sizeEl) sizeEl.value = String(marks.font_size_pt || 12);
+    if (boldEl) boldEl.checked = !!marks.bold;
+    if (italEl) italEl.checked = !!marks.italic;
+    setAuthStatus('Filled style fields from selection', false);
+  }
+
   const addBtn = document.getElementById('styleAddBtn');
   if (addBtn) addBtn.addEventListener('click', addOrUpdateStyle);
   const applyBtn = document.getElementById('styleApplyBtn');
   if (applyBtn) applyBtn.addEventListener('click', applyNamedStyle);
+  const fromSelBtn = document.getElementById('styleFromSelBtn');
+  if (fromSelBtn) fromSelBtn.addEventListener('click', fillStyleFromSelection);
 
   // Expose gallery sync for app.js applyStyle custom: paths
   window.eraSyncCustomStylesGallery = syncStylesIntoGallery;
@@ -277,6 +339,9 @@
     'file.odt': downloadOdt,
     'insert.section': insertSectionBreak,
     'insert.footnote': insertFootnote,
+    'insert.endnote': insertEndnote,
+    'insert.columnBreak': insertColumnBreak,
     'format.styles': openStyles,
   });
+  window.eraRenumberNotes = renumberNotes;
 })();

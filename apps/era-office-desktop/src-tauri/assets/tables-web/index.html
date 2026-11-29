@@ -176,9 +176,17 @@
     table.sheet td { cursor: cell; user-select: none; }
     table.sheet td[contenteditable="true"] { cursor: text; user-select: text; }
     .empty-state { color: var(--era-muted); padding: 1rem 0; }
+    body.era-show-formulas table.sheet td.formula { font-style: normal; color: var(--era-ink); }
+    body.era-hide-gridlines table.sheet th.col-hd,
+    body.era-hide-gridlines table.sheet th.rowhd,
+    body.era-hide-gridlines table.sheet td { border-color: transparent; }
+    body.era-split-on .era-sheet-pane { display: flex; flex-direction: column; min-height: 0; }
+    .era-split-pane-b { flex: 1 1 45%; overflow: auto; border-top: 2px solid var(--era-line); min-height: 4rem; }
+    .era-split-label { font-size: .8rem; color: var(--era-muted); padding: .2rem .35rem; }
+    table.sheet td.era-cf-highlight { outline: 1px dashed #c9a227; }
   </style>
 </head>
-<body class="era-app era-tables-app">
+<body class="era-app era-tables-app" data-line="office" data-sku="tables">
   <header class="era-topbar">
     <a class="era-brand" href="/drive/" data-icon="brand">
       <span class="era-brand-mark">ERA Office</span>
@@ -221,6 +229,8 @@
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">File</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="file.new"><span>New</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.newTemplate"><span>New from template…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.openRecent"><span>Open recent…</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.import"><span>Import Excel (.xlsx)</span></button>
         <button type="button" class="era-menu-item era-plus" data-cmd="file.importOds" title="ERA+ — import OpenDocument"><span>Import OpenDocument (.ods)</span><span class="era-badge">ERA+</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.share"><span>Share</span></button>
@@ -230,18 +240,34 @@
             <button type="button" class="era-menu-item" data-cmd="file.export"><span>Microsoft Excel (.xlsx)</span></button>
             <button type="button" class="era-menu-item" data-cmd="file.csv"><span>Comma-separated values (.csv)</span></button>
             <button type="button" class="era-menu-item era-plus" data-cmd="file.ods" title="ERA+ — OpenDocument spreadsheet"><span>OpenDocument (.ods)</span><span class="era-badge">ERA+</span></button>
+            <button type="button" class="era-menu-item" data-cmd="file.pdf"><span>Print / Save as PDF…</span></button>
           </div>
         </div>
+        <button type="button" class="era-menu-item" data-cmd="file.print"><span>Print</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.saveDrive"><span>Save to Drive…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.openDrive"><span>Open from Drive…</span></button>
+        <div class="era-menu-sep" role="separator"></div>
+        <button type="button" class="era-menu-item" data-cmd="file.pageSetup"><span>Page setup…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.printTitles"><span>Print titles…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.printHeader"><span>Header &amp; footer…</span></button>
+        <div class="era-menu-sep" role="separator"></div>
+        <button type="button" class="era-menu-item" data-cmd="file.saveDrive"><span>Save to Drive…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.openDrive"><span>Open from Drive…</span></button>
       </div>
     </div>
     <div class="era-menu">
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Edit</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="edit.find"><span>Find</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.replace"><span>Find and replace</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.goTo"><span>Go to…</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.fillDown"><span>Fill down</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.fillRight"><span>Fill right</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.fillSeries"><span>Fill series…</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.clear"><span>Clear values</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.pasteValues"><span>Paste values</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.pasteFormulas"><span>Paste formulas</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.pasteFormats"><span>Paste formats</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.delRow"><span>Delete row</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.delCol"><span>Delete column</span></button>
       </div>
@@ -251,6 +277,10 @@
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="view.freeze"><span>Freeze header</span></button>
         <button type="button" class="era-menu-item" data-cmd="view.formula"><span>Formula bar</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.showFormulas"><span>Show formulas</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.split"><span>Split window</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.zoom"><span>Zoom…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.gridlines"><span>Gridlines</span></button>
         <button type="button" class="era-menu-item era-plus" data-cmd="view.freezePanes" title="ERA+ — freeze rows/cols above/left of active cell"><span>Freeze panes…</span><span class="era-badge">ERA+</span></button>
       </div>
     </div>
@@ -268,17 +298,70 @@
             <button type="button" class="era-menu-item" data-cmd="insert.count"><span>COUNT</span></button>
             <button type="button" class="era-menu-item" data-cmd="insert.countif"><span>COUNTIF</span></button>
             <button type="button" class="era-menu-item" data-cmd="insert.if"><span>IF</span></button>
+            <div class="era-menu-sep" role="separator"></div>
+            <button type="button" class="era-menu-item" data-cmd="insert.isblank"><span>ISBLANK</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.counta"><span>COUNTA</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.ifs"><span>IFS</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.iferror"><span>IFERROR</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.left"><span>LEFT</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.concat"><span>CONCAT</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.upper"><span>UPPER</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.today"><span>TODAY</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.year"><span>YEAR</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.power"><span>POWER</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.vlookup"><span>VLOOKUP</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.index"><span>INDEX</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.match"><span>MATCH</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.sumifs"><span>SUMIFS</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.countifs"><span>COUNTIFS</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.median"><span>MEDIAN</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.pmt"><span>PMT</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.sumproduct"><span>SUMPRODUCT</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.ifna"><span>IFNA</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.networkdays"><span>NETWORKDAYS</span></button>
+            <div class="era-menu-sep" role="separator"></div>
+            <button type="button" class="era-menu-item" data-cmd="insert.xlookup"><span>XLOOKUP</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.choose"><span>CHOOSE</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.offset"><span>OFFSET</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.and"><span>AND</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.or"><span>OR</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.abs"><span>ABS</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.mod"><span>MOD</span></button>
           </div>
         </div>
+        <button type="button" class="era-menu-item" data-cmd="insert.fnAutocomplete"><span>Formula autocomplete</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.hyperlink"><span>Hyperlink…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.symbol"><span>Symbol…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.image"><span>Image…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.namedRange"><span>Named range…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.listObject"><span>Table (ListObject lite)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.formCheckbox"><span>Form checkbox lite</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.crosstab"><span>Crosstab wizard…</span></button>
         <div class="era-submenu">
           <button type="button" class="era-menu-item era-submenu-btn" data-cmd="insert.sheetMenu" data-icon="table" aria-haspopup="true"><span>Sheet &amp; charts</span><span class="era-submenu-caret" aria-hidden="true">›</span></button>
           <div class="era-submenu-panel" role="menu">
             <button type="button" class="era-menu-item" data-cmd="insert.row"><span>Insert row</span></button>
             <button type="button" class="era-menu-item" data-cmd="insert.col"><span>Insert column</span></button>
             <button type="button" class="era-menu-item" data-cmd="insert.chart" title="Bar chart from a numeric range"><span>Chart</span></button>
+            <button type="button" class="era-menu-item" data-cmd="insert.comboChart"><span>Combo chart</span></button>
             <button type="button" class="era-menu-item" data-cmd="insert.sparkline"><span>Sparkline</span></button>
+            <button type="button" class="era-menu-item" data-cmd="charts.edit"><span>Edit chart…</span></button>
+            <button type="button" class="era-menu-item" data-cmd="charts.printFidelity"><span>Print chart fidelity</span></button>
           </div>
         </div>
+      </div>
+    </div>
+    <div class="era-menu">
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Formulas</button>
+      <div class="era-menu-panel" role="menu">
+        <button type="button" class="era-menu-item" data-cmd="formulas.dependencyNote"><span>Dependency note</span></button>
+        <button type="button" class="era-menu-item" data-cmd="formulas.recalcNote"><span>Recalc engine note</span></button>
+        <button type="button" class="era-menu-item" data-cmd="formulas.arrayHonesty"><span>Array / spill honesty…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="formulas.namedFunction"><span>Named function (alias)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="formulas.filterScalar"><span>FILTER / UNIQUE / SORT (scalar)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="formulas.iterativeHonesty"><span>Iterative calc honesty…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="formulas.wallLambda"><span>LAMBDA / LET (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="formulas.wallExternal"><span>External links (wall)…</span></button>
       </div>
     </div>
     <div class="era-menu">
@@ -296,6 +379,13 @@
         <button type="button" class="era-menu-item" data-cmd="format.alignRight"><span>Align right</span></button>
         <button type="button" class="era-menu-item" data-cmd="format.wrap"><span>Wrap text</span></button>
         <button type="button" class="era-menu-item" data-cmd="format.border"><span>Borders</span></button>
+        <div class="era-menu-sep" role="separator"></div>
+        <button type="button" class="era-menu-item" data-cmd="format.cellStyles"><span>Cell styles…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.cfHighlight"><span>Conditional highlight…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.cfScale"><span>CF color scale…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.customNumber"><span>Custom number format…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.dateLocale"><span>Date locale…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.painter"><span>Format painter</span></button>
       </div>
     </div>
     <div class="era-menu">
@@ -303,14 +393,24 @@
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="data.sort"><span>Sort A→Z</span></button>
         <button type="button" class="era-menu-item" data-cmd="data.sortDesc"><span>Sort Z→A</span></button>
+        <button type="button" class="era-menu-item" data-cmd="data.multiSort"><span>Multi-sort…</span></button>
         <button type="button" class="era-menu-item" data-cmd="data.filter"><span>Focus filter</span></button>
         <button type="button" class="era-menu-item" data-cmd="data.filterOpts"><span>Filter options…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="data.validation"><span>Data validation…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="data.validationCustom"><span>Validation (custom formula)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="data.removeDuplicates"><span>Remove duplicates</span></button>
+        <button type="button" class="era-menu-item" data-cmd="data.textToColumns"><span>Text to columns…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="data.crosstab"><span>Crosstab / Pivot lite…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="data.pivotLite"><span>ONLYOFFICE / ERA pivot lite…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="data.wallSolver"><span>Solver (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="data.wallPQ"><span>Power Query (wall)…</span></button>
         <button type="button" class="era-menu-item era-plus" data-cmd="data.subtotal" title="ERA+ — SUM by group (left column); summary rows below data"><span>Subtotal</span><span class="era-badge">ERA+</span></button>
         <div class="era-submenu">
           <button type="button" class="era-menu-item era-submenu-btn" data-cmd="data.protectMenu" data-icon="settings" aria-haspopup="true"><span>Protect</span><span class="era-submenu-caret" aria-hidden="true">›</span></button>
           <div class="era-submenu-panel" role="menu">
             <button type="button" class="era-menu-item" data-cmd="data.protect"><span>Protect / Unprotect sheet</span></button>
             <button type="button" class="era-menu-item" data-cmd="data.protectRanges"><span>Protect ranges…</span></button>
+            <button type="button" class="era-menu-item" data-cmd="data.protectStructure"><span>Protect workbook structure</span></button>
           </div>
         </div>
         <div class="era-submenu">
@@ -324,6 +424,20 @@
       </div>
     </div>
     <div class="era-menu">
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Review</button>
+      <div class="era-menu-panel" role="menu">
+        <button type="button" class="era-menu-item" data-cmd="review.threadedComments"><span>Threaded comments</span></button>
+        <button type="button" class="era-menu-item" data-cmd="review.auditAuthors"><span>Audit / authors</span></button>
+        <button type="button" class="era-menu-item" data-cmd="review.passwordEncrypt"><span>Password encrypt (honesty)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="review.wallTrackChanges"><span>Track changes (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="collab.conflictHonesty"><span>Co-edit conflict note</span></button>
+        <button type="button" class="era-menu-item" data-cmd="collab.conflictDeep"><span>Conflict honesty (deep)</span></button>
+        <button type="button" class="era-menu-item" data-cmd="collab.wpsCloud"><span>Drive sync (≠ WPS cloud)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="engine.wallVba"><span>VBA (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="engine.wallAddins"><span>Add-ins (wall)…</span></button>
+      </div>
+    </div>
+    <div class="era-menu">
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Tools</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="edit.find"><span>Find</span></button>
@@ -334,6 +448,7 @@
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Help</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="help.about"><span>About ERA Tables</span></button>
+        <button type="button" class="era-menu-item" data-cmd="help.depthLadder"><span>Depth ladder (TA–TF)…</span></button>
       </div>
     </div>
   </nav>
@@ -341,7 +456,7 @@
   <main class="era-main era-main-fluid">
     <p id="authStatus" class="era-status" role="status" aria-live="polite"></p>
     <div id="teBanner" class="era-banner-warn" role="note">
-      <span>ERA Tables — collaborative sheets in your contour (not Excel). Charts and Subtotal are contour helpers; see Help → About.</span>
+      <span>ERA Tables — collaborative sheets in your contour (not Excel). Co-edit: <strong>fan-out / last-write lab</strong> (not OT/CRDT). Charts and Subtotal are contour helpers; see Help → About.</span>
       <button type="button" class="era-banner-dismiss" data-dismiss="1" aria-label="Dismiss">✕</button>
     </div>
     <div class="era-toolbar-rail">
@@ -450,6 +565,9 @@
           <button id="sortColBtn" type="button" class="era-icon-btn" data-icon="sort" title="Sort A→Z" aria-label="Sort A to Z"></button>
           <input id="findCellInput" type="search" class="era-input era-find-input" placeholder="Find" aria-label="Find in sheet"/>
           <button id="findCellBtn" type="button" class="era-icon-btn" data-icon="search" title="Find next" aria-label="Find next"></button>
+          <input id="replaceCellInput" type="text" class="era-input era-find-input" placeholder="Replace" aria-label="Replace with" style="max-width:7rem"/>
+          <button id="replaceCellBtn" type="button" class="era-btn" title="Replace current match">Replace</button>
+          <button id="replaceAllCellBtn" type="button" class="era-btn" title="Replace all matches">All</button>
           <input id="filterInput" type="search" class="era-input era-find-input" placeholder="Filter" aria-label="Filter rows"/>
         </div>
       </div>
@@ -592,10 +710,18 @@
     </form>
   </dialog>
 
+  <script src="/office-assets/era-scenario-depth.js"></script>
+  <script src="/office-assets/era-collab-honesty.js"></script>
   <script src="/office-assets/icons.js"></script>
   <script src="/office-assets/menubar.js"></script>
+  <script src="/office-assets/era-chrome.js"></script>
   <script src="/office-assets/shell.js"></script>
   <script src="/office-assets/toolbar-chrome.js"></script>
   <script src="app.js"></script>
+  <script src="wave_ta.js"></script>
+  <script src="wave_ladder.js"></script>
+  <script src="wave_nx.js"></script>
+  <script src="wave_paper05.js"></script>
+  <script src="wave_paper09.js"></script>
 </body>
 </html>

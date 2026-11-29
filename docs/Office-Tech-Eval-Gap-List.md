@@ -1,7 +1,7 @@
 # ERA Office — Tech Eval Gap List (TE-*)
 
-**Версия:** 1.0  
-**Дата:** 8 июля 2026 г.  
+**Версия:** 1.1  
+**Дата:** 13 августа 2026 г.  
 **Статус:** Active — **исполняемый backlog до sign-off технаря**  
 **Стратегия:** [`Office-Tech-Eval-Strategy.md`](Office-Tech-Eval-Strategy.md)
 
@@ -15,8 +15,8 @@
 | Издание | Infra (pilot) | Product (tech eval) | Блокер дистра |
 |---------|---------------|---------------------|---------------|
 | ERA Drive | ✅ | ✅ UI TE-D features | TE sign-off [ ] |
-| ERA Documents | ✅ | ✅ UI TE-DOC features | TE sign-off [ ]; GAP-TE-DOC04 gov samples |
-| ERA Tables | ✅ tables-engine | ✅ UI TE-T features | TE sign-off [ ]; GAP-TE-T gov xlsx |
+| ERA Documents | ✅ | ✅ UI TE-DOC features | TE sign-off [ ]; GAP-TE-DOC04 ✅ gov corpus 2026-08-06 |
+| ERA Tables | ✅ tables-engine | ✅ UI TE-T features | TE sign-off [ ]; gov xlsx corpus ✅ 2026-08-06 (`testdata/gov/xlsx`); live TE [ ] |
 | ERA Presentations | ✅ engine | ✅ UI TE-P features | не блокер гос.; TE sign-off open |
 | ERA Projects | ✅ docs-projects | ✅ UI TE-PR kanban | не блокер гос.; TE sign-off open |
 | ERA Office AI | ✅ docs-ai stub | ✅ UI TE-AI assist | не блокер гос.; air-gap only |
@@ -28,8 +28,8 @@
 | ID | Задача | Модуль | Критерий |
 |----|--------|--------|----------|
 | GAP-TE-00 | Единый runbook «показ за 30 мин» | `Office-Tech-Eval-Runbook.md` | [x] |
-| GAP-TE-01 | Demo tenant + seed data | bootstrap SQL / script | [ ] |
-| GAP-TE-02 | HTTPS profile для customer-like URL | deploy TLS | [ ] |
+| GAP-TE-01 | Demo tenant + seed data | bootstrap SQL / script | [x] 2026-08-04 `scripts/seed-office-demo-tenant.ps1` → `reports/office-demo-seed-*.log` (GT-01; run on live stand) |
+| GAP-TE-02 | HTTPS profile для customer-like URL | deploy TLS | [x] 2026-08-04 Corp-Lab-Demo HTTPS section (GT-02) |
 
 ---
 
@@ -52,7 +52,7 @@
 | GAP-TE-DOC01 | «New document» из Drive UI | `ui/drive` + workspace | [x] `newDocBtn` → POST `/api/v1/docs` + Open in Docs |
 | GAP-TE-DOC02 | Import docx из UI | `ui/docs` | [x] `#importBtn` + `/api/v1/docs/import` |
 | GAP-TE-DOC03 | Toolbar: heading, list, bold | `ui/docs` + `set_inline_marks` | [x] H1 / List / B (+ Playwright) |
-| GAP-TE-DOC04 | Gov docx в testdata (когда есть) | `testdata/gov/` | [ ] blocked on samples |
+| GAP-TE-DOC04 | Gov docx в testdata (когда есть) | `testdata/gov/` | [x] 2026-08-06 — `scripts/gen_gov_corpus.py` · docx×3 + `gov_corpus` PASS (3) |
 | GAP-TE-DOC05 | E2E против live compose (не mock) | `run-office-e2e.ps1` | [ ] mocked `docs.spec.ts` есть; live compose отдельно |
 
 ---
@@ -116,8 +116,8 @@ PRD scope: [`products/PRD-Office-P2.md`](products/PRD-Office-P2.md).
 
 | ID | Задача | Критерий |
 |----|--------|----------|
-| GAP-TE-G01 | Обезличенный docx шаблон AZ/gov | golden PASS |
-| GAP-TE-G02 | Обезличенный xlsx шаблон AZ/gov | golden PASS |
+| GAP-TE-G01 | Обезличенный docx шаблон AZ/gov | [x] 2026-08-06 `testdata/gov/docx/` + `gov_corpus` PASS |
+| GAP-TE-G02 | Обезличенный xlsx шаблон AZ/gov | [x] 2026-08-06 `testdata/gov/xlsx/` + `gov_corpus` PASS |
 | GAP-TE-G03 | Disclaimer UI для unsupported features | [x] `#teBanner` dismissible + Help → About (Docs/Tables/Pres); legacy `#banner` on import |
 
 ---
@@ -128,7 +128,7 @@ PRD scope: [`products/PRD-Office-P2.md`](products/PRD-Office-P2.md).
 |----|--------|----------|
 | GAP-TE-S01 | [`Office-Tech-Eval-Checklist.md`](Office-Tech-Eval-Checklist.md) подписан | [ ] |
 | GAP-TE-S02 | RFQ/compare синхронизированы с фактическим scope | [ ] |
-| GAP-TE-S03 | `editions-office.yaml` статусы честные | [ ] |
+| GAP-TE-S03 | `editions-office.yaml` статусы честные | [x] `mvp` (not `ga`) — yaml SSOT; `ga` только после TE + RT-O09 |
 
 ---
 
@@ -137,6 +137,5 @@ PRD scope: [`products/PRD-Office-P2.md`](products/PRD-Office-P2.md).
 ```powershell
 .\scripts\run-office-pilot-staging.ps1 -UseCompose   # infra smoke
 .\scripts\run-office-e2e.ps1 -UseCompose             # UI smoke
-# TE-T: после появления tables-engine
-cargo test -p era-docs-engine --features tables      # TBD
+.\scripts\run-gov-corpus.ps1                         # testdata/gov docx/xlsx/pptx
 ```

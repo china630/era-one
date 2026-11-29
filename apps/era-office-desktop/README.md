@@ -15,9 +15,12 @@ Tauri 2 shell: one binary, Solo hub **or** per-product Store SKU, plus Corporate
 
 ## Prerequisites (Windows)
 
+- **Windows 10 version 1809** (build 17763) or later, or Windows 11 — NSIS installer aborts below this (`windows/hooks.nsh`)
 - Rust toolchain
-- [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)
+- [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) — NSIS downloads Runtime if missing (`downloadBootstrapper`)
 - Optional for installer: `cargo install tauri-cli --version "^2"` (+ NSIS)
+
+Public first SKUs: **Documents** and **Tables**. Presentations / Projects / Suite later. macOS / Linux = next stage.
 
 ## Run (dev)
 
@@ -49,16 +52,11 @@ cargo run -p era-office-desktop -- "D:\work\deck.erap"
 
 Second instance forwards argv to the running window (`tauri-plugin-single-instance`).
 
-## License / demo
+## License / preview
 
-| Product | Module claim | Demo save gate |
-|---------|--------------|----------------|
-| Documents | `office-docs-solo` | ≤ 5 blocks |
-| Tables | `office-tables-solo` | ≤ 25 nonempty cells |
-| Presentations | `office-pres-solo` | ≤ 5 slides |
-| Projects | `office-projects-solo` | ≤ 15 tasks |
+Public Solo builds: **first launch + 365 days full save** (no size caps). After expiry, save requires a signed `ERA1` token (`office-docs-solo` / `office-tables-solo` / …). Verifying key is embedded; **signing key is not in the binary** (ops: `.secrets/solo-license.ed25519.pem`, gitignored).
 
-Set `ERA_SOLO_LICENSE` to an `ERA1.…` token with the needed module(s).
+Set `ERA_SOLO_LICENSE` or Hub → License to activate a paid token. `ERA_OFFICE_CONFIG_DIR` overrides the config folder (tests).
 
 ## Lab portable pack
 
@@ -99,10 +97,10 @@ See [Office-Stage-Solo-SKU-Distro.md](../../docs/Office-Stage-Solo-SKU-Distro.md
 
 ## Specs
 
-- [Office-Stage-S3-Solo-Spec.md](../../docs/Office-Stage-S3-Solo-Spec.md)
-- [Office-Stage-Solo-Docs-FullUI.md](../../docs/Office-Stage-Solo-Docs-FullUI.md)
-- [Office-Stage-Solo-Pres-Spec.md](../../docs/Office-Stage-Solo-Pres-Spec.md)
-- [Office-Stage-Solo-Projects-Spec.md](../../docs/Office-Stage-Solo-Projects-Spec.md)
+- [Office-Stage-S3-Solo-Spec.md](../../docs/archive/office-stage/Office-Stage-S3-Solo-Spec.md)
+- [Office-Stage-Solo-Docs-FullUI.md](../../docs/archive/office-stage/Office-Stage-Solo-Docs-FullUI.md)
+- [Office-Stage-Solo-Pres-Spec.md](../../docs/archive/office-stage/Office-Stage-Solo-Pres-Spec.md)
+- [Office-Stage-Solo-Projects-Spec.md](../../docs/archive/office-stage/Office-Stage-Solo-Projects-Spec.md)
 - [Office-Stage-Solo-Lab-Demo.md](../../docs/Office-Stage-Solo-Lab-Demo.md)
 - [Office-Stage-Corp-Lab-Demo.md](../../docs/Office-Stage-Corp-Lab-Demo.md)
 - [Office-Stage-Solo-SKU-Distro.md](../../docs/Office-Stage-Solo-SKU-Distro.md)

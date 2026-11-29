@@ -1,0 +1,15 @@
+[package]
+name = "era-vba-form"
+version = "0.1.0"
+edition = "2021"
+description = "ERA FormIR lite — .frm → JSON modal schema (Phase F; ADR-0032)"
+publish = false
+
+[lib]
+name = "era_vba_form"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"

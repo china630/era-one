@@ -1,5 +1,8 @@
 /* Solo Office — auth bypass, skin, File open/save → local bridge (no extra toolbar). */
 (function () {
+  try {
+    window.__ERA_SOLO__ = true;
+  } catch (_) {}
   var exp = Math.floor(Date.now() / 1000) + 86400 * 3650;
   var payload = btoa(
     JSON.stringify({
@@ -63,9 +66,11 @@
           else if (pref === 'projects') location.href = '/projects/' + id;
           else location.reload();
         }
+        return data || {};
       })
       .catch(function (e) {
         console.warn(e);
+        return {};
       });
   }
 
@@ -86,7 +91,29 @@
           call('/api/v1/solo/file/open' + qs, true);
         };
         handlers['file.save'] = function () {
-          call('/api/v1/solo/file/save' + qs, false);
+          call('/api/v1/solo/file/save' + qs, false).then(function (data) {
+            try {
+              if (window.EraScenarioDepth) {
+                var p = (data && data.path) || '';
+                EraScenarioDepth.pushRecent({
+                  kind: productPrefix(),
+                  title: (p && p.split(/[/\\]/).pop()) || document.title || productPrefix(),
+                  path: p || null,
+                  href: location.pathname,
+                });
+              }
+            } catch (_) {}
+          });
+        };
+        window.__ERA_SOLO_OPEN__ = function (absPath) {
+          if (!absPath) return;
+          call(
+            '/api/v1/solo/file/open' +
+              qs +
+              '&path=' +
+              encodeURIComponent(absPath),
+            true
+          );
         };
         var fileMenu = document.querySelector('.era-menu-panel');
         if (fileMenu && !document.querySelector('[data-cmd="file.saveAs"]')) {
@@ -101,7 +128,18 @@
           }
         }
         handlers['file.saveAs'] = function () {
-          call('/api/v1/solo/file/save-as' + qs, false);
+          call('/api/v1/solo/file/save-as' + qs, false).then(function (data) {
+            try {
+              if (window.EraScenarioDepth && data && data.path) {
+                EraScenarioDepth.pushRecent({
+                  kind: productPrefix(),
+                  title: data.path.split(/[/\\]/).pop() || productPrefix(),
+                  path: data.path,
+                  href: location.pathname,
+                });
+              }
+            } catch (_) {}
+          });
         };
         // Map openDrive to local open in Solo
         handlers['file.openDrive'] = handlers['file.open'];

@@ -64,9 +64,10 @@
 | DOC-FIND | Find in doc | target | ✅ | Find next + highlight |
 | DOC-WORDCOUNT | Word count | target | ✅ | toolbar |
 | DOC-AI-SUM | Summarize with AI | floor | ✅ | handoff |
-| DOC-VBA | Macros | never | 🚫 | |
+| DOC-VBA | Macros / VBA runtime | never | 🚫 | ADR-0032 — no execute |
+| DOC-MIGRATE-VBA | Migrate .docm → Era Script | mid | 🔧 | Phase G + H4 word_v1_1 backlog stubs |
 | DOC-PAGE-SETUP | Page setup | target | ✅ | margins/size/orient; File menu |
-| DOC-HEADER-FOOTER | Header/footer/page # | target | ✅ | Insert + strip |
+| DOC-HEADER-FOOTER | Header/footer/page # | target | ✅ | PAPER-04/R04: model + DocOp + PDF tokens + wave_paper04 |
 | DOC-ALIGN | Align / indent | target | ✅ | Format menu + toolbar |
 | DOC-NUMBERED | Numbered lists | target | ✅ | ordered list_type |
 | DOC-STRIKE | Strikethrough | target | ✅ | |
@@ -75,7 +76,9 @@
 | DOC-PAGE-BREAK | Page break | target | ✅ | |
 | DOC-UNDO | Undo / Redo | target | ✅ | local stack + Edit menu |
 | DOC-PEER-CARET | Peer carets | target | ✅ | O-LITE Full: presence_caret relay in docs-engine |
-| DOC-PDF-PRINT | Download PDF / Print | target | ✅ | O-LITE Full: menu «Print / Save as PDF» (browser only) |
+| DOC-PDF-PRINT | Download PDF / Print | target | ✅ | PAPER-03: engine PDF + browser print |
+| DOC-SIGN | LocalDev seal sign/verify | target | ✅ | PAPER-07/R07 ADR-0030; ≠ CryptoPro |
+| DOC-HYBRID-DRIVE | Save/Open Drive (Solo hybrid) | target | ✅ | PAPER-09/R09 ADR-0031 v1 |
 | DOC-VERSIONS | Version history | target | ✅ | W2 Drive versions dialog |
 | DOC-REPLACE | Find and replace | target | ✅ | W2 |
 | DOC-IMAGE | Insert image | target | ✅ | O-LITE: Drive picker or URL; auth fetch for Drive objects |
@@ -95,7 +98,7 @@
 | DOC-COMPARE | Compare documents | later | ✅ | LATER block-text diff |
 | DOC-MERGE | Mail merge lite | later | ✅ | LATER CSV → <<fields>> |
 | DOC-ODT | Download ODT | later | ✅ | O-LITE Full: table_cells, H/F, image stub, HR border + golden |
-| DOC-SECTION | Section break | later | ✅ | O-STUB Lite: `section_break` + insert_block sync |
+| DOC-SECTION | Section props (orient/margins) | target | ✅ | PAPER-04b: `sections[]` + SetSections + PDF page size |
 | DOC-FOOTNOTE | Footnote | later | ✅ | O-STUB Lite: `[fnN]` + jump + footnote block |
 | DOC-MANAGE-STYLES | Manage styles | later | ✅ | O-STUB Lite: named styles in gallery + apply marks |
 | DOC-JUSTIFY-TB | Justify on toolbar | fmt | ✅ | O-FMT-1 |
@@ -162,11 +165,20 @@
 | TBL-EXPORT-XLSX | Export xlsx | floor | ✅ | T-LITE: multi-sheet + formulas/merges lite |
 | TBL-COEDIT | Cell WS sync | floor | ✅ | |
 | TBL-PRESENCE | Presence | target | ✅ | T-LITE: roster + `presence_cell` peer highlight |
-| TBL-VBA | Macros / VBA | never | 🚫 | |
+| TBL-VBA | Macros / VBA runtime | never | 🚫 | ADR-0032 — no execute |
+| TBL-MIGRATE-VBA | Migrate .xlsm → Era Script | mid | 🔧 | A–G + H2 MS-OVBA extract; Studio+API+Solo mirror |
+| TBL-SCRIPT-EOM | Era Object Model v1 (Range/Sheet) | mid | 🔧 | emit + `era-script.d.ts` + IR host; v1.1 backlog map |
+| TBL-SCRIPT-SANDBOX | Sandbox run migrated EraIr/EOM | mid | 🔧 | `era-script-sandbox` CRUD/UDF/events/modal (no VBA) |
 | TBL-AVG-MIN-MAX-ROUND | AVERAGE / MIN / MAX / ROUND | fmt | ✅ | O-FMT-2 |
 | TBL-CELL-BOLD-ALIGN | Cell bold + align | fmt | ✅ | O-FMT-2 |
 | TBL-WRAP-BORDERS | Wrap text + borders lite | fmt | ✅ | T-LITE: per-side `border_sides` + xlsx/ODS bits |
 | TBL-PASTE-VALUES | Paste values | fmt | ✅ | O-FMT-2 |
+| TBL-TA-FORMULAS | Wave TA formula pack | target | ✅ | ISBLANK…SUMPRODUCT; VLOOKUP exact; `#CIRC!`; named ranges — `calc.rs` |
+| TBL-TA-CHROME | Page setup / print titles / show formulas / split / fill series | target | ✅ | `wave_ta.js` print CSS lite |
+| TBL-TA-DATA-UI | CF highlight / styles / validation / dedupe / TTC / combo / structure protect | target | ✅ | client lite ≠ Excel engines |
+| TBL-TA-UI | Paste formulas/formats, Go To, zoom, gridlines, multi-sort, painter, autocomplete | target | ✅ | TA-UI pack; canvas ui→lite |
+| TBL-NAMED-RANGES | Named ranges define + formulas | target | ✅ | `EratSheet.named_ranges` + `SetNamedRanges` |
+| TBL-PROTECT-STRUCTURE | Workbook structure protect | target | ✅ | blocks add/rename/reorder sheet |
 
 ---
 
@@ -188,6 +200,9 @@
 | PRE-LAYOUT-UI | Layout chrome button | target | ✅ | O-UX: Layout dialog with presets |
 | PRE-TRANSITION-UI | Transition chrome | target | ✅ | O-MS: Motion panel — fade/push/wipe/morph lite; persist on slide |
 | PRE-SLIDE-NOTES | Comment → speaker notes | target | ✅ | O-MS: Comments toggle + rail; append to notes |
+| PRE-COEDIT-WS | Platform WS co-edit Class A | target | ✅ | PAPER-01/R01; fan-out last-write lab |
+| PRE-COEDIT-PRESENCE | Peer roster + slide presence | target | ✅ | R01 |
+| PRE-COEDIT-SOLO | Solo Class C (no multi-peer) | target | ✅ | R01 honesty |
 | PRE-UNDO | Undo / Redo | target | ✅ | P-LITE: dual stack + Ctrl+Y; debounced typing |
 | PRE-FIND | Find in slides | target | ✅ | P-LITE: title/body/notes |
 | PRE-PRINT | Print setup | target | ✅ | P-LITE: all slides, 1/page + notes strip |
@@ -200,6 +215,10 @@
 | PRE-TEXT-FORMAT | Bold / Align on title·body | fmt | ✅ | O-FMT-3 |
 | PRE-FONT-STEP | Increase / Decrease font | fmt | ✅ | O-FMT-3 |
 | PRE-INSERT-IMAGE | Insert image (URL/Drive) | fmt | ✅ | P-LITE: Drive picker; present + pptx/odp embed |
+| PRE-OBJECT-CANVAS | Free objects drag/resize/z | target | ✅ | PAPER-06/R06 wave_paper06 |
+| PRE-OBJECT-KINDS | text_box / shape_rect / image | target | ✅ | R06 |
+| PRE-OBJECT-PPTX | pptx drop objects + honesty hdr | target | ✅ | X-ERA-Export-Warnings |
+| PRE-HYBRID-DRIVE | Save/Open Drive hybrid | target | ✅ | PAPER-09/R09 |
 
 ---
 
@@ -246,7 +265,7 @@
 |----|-------------------|------|--------|-------|
 | SHL-NAV | Unified icon product nav | target | ✅ | O-SHELL: distinctive `nav*` marks + accent colors |
 | SHL-MENUBAR | Google-like menubar + item icons | target | ✅ | Docs/Tables/Pres/Projects/Office AI; Menu-Map |
-| SHL-ICONS | Shared SVG icon set | target | ✅ | O-SHELL: `fontInc`/`fontDec`/`listLevel*` distinct from indent |
+| SHL-ICONS | Shared SVG icon set | target | ✅ | Tables glyphs: `sheetAdd`/`merge`/`fillDown`/`fillRight`/`insertRow`/`insertCol`/`percent`/`decimal`/`pasteValues`/`goTo`/`zoom`/`split`/`wall`; freeze = panes grid |
 | SHL-SELECT | Native select / flyouts | target | ✅ | O-SHELL: no preventDefault on select; overflow/z-index |
 | SHL-AUTH | authFetch + JWT exp | target | ✅ | O-SHELL: 401 + exp → `/login`; session watch |
 | SHL-COMMENTS | Unified Comments rail chrome | target | ✅ | O-SHELL: head + Close; semantics still per-product |

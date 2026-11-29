@@ -135,6 +135,24 @@ pub enum DocOp {
     ResolveComment {
         id: String,
     },
+    /// R04: document header/footer meta.
+    SetHeaderFooter {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        header_text: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        footer_text: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        header_page_numbers: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        footer_page_numbers: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        different_first: Option<bool>,
+    },
+    /// R04b: replace section props list.
+    SetSections {
+        #[serde(default)]
+        sections: Vec<crate::model::SectionProps>,
+    },
 }
 
 fn default_true() -> bool {
@@ -427,7 +445,15 @@ fn copy_block_attrs(from: &Block, id: String, inlines: Vec<InlineSpan>) -> Block
         image_url: from.image_url.clone(),
         bookmark_name: from.bookmark_name.clone(),
         lang: from.lang.clone(),
+        box_width_pct: from.box_width_pct,
+        image_wrap: from.image_wrap.clone(),
+        image_width_pct: from.image_width_pct,
         table_cells: from.table_cells.clone(),
+        border_css: from.border_css.clone(),
+        shading: from.shading.clone(),
+        letter_spacing: from.letter_spacing.clone(),
+        text_effect: from.text_effect.clone(),
+        tab_stops_mm: from.tab_stops_mm.clone(),
         inlines,
     }
 }
@@ -658,6 +684,33 @@ pub fn apply_op(doc: &mut EradDocument, op: &DocOp) {
                 c.resolved = true;
             }
         }
+        DocOp::SetHeaderFooter {
+            header_text,
+            footer_text,
+            header_page_numbers,
+            footer_page_numbers,
+            different_first,
+        } => {
+            if let Some(t) = header_text {
+                doc.header.text = t.clone();
+            }
+            if let Some(t) = footer_text {
+                doc.footer.text = t.clone();
+            }
+            if let Some(v) = header_page_numbers {
+                doc.header.page_numbers = *v;
+            }
+            if let Some(v) = footer_page_numbers {
+                doc.footer.page_numbers = *v;
+            }
+            if let Some(v) = different_first {
+                doc.header.different_first = *v;
+                doc.footer.different_first = *v;
+            }
+        }
+        DocOp::SetSections { sections } => {
+            doc.sections = sections.clone();
+        }
     }
 }
 
@@ -678,6 +731,40 @@ pub fn merge_concurrent(mut base: EradDocument, ops: &[DocOp]) -> EradDocument {
 #[cfg(test)]
 mod sync_tests {
     use super::*;
+
+    #[test]
+    fn set_header_footer_and_sections_ops() {
+        let mut doc = EradDocument::empty();
+        apply_op(
+            &mut doc,
+            &DocOp::SetHeaderFooter {
+                header_text: Some("HDR".into()),
+                footer_text: Some("FTR {page}/{pages}".into()),
+                header_page_numbers: Some(false),
+                footer_page_numbers: Some(true),
+                different_first: Some(true),
+            },
+        );
+        assert_eq!(doc.header.text, "HDR");
+        assert_eq!(doc.footer.text, "FTR {page}/{pages}");
+        assert!(doc.footer.page_numbers);
+        assert!(doc.header.different_first);
+
+        apply_op(
+            &mut doc,
+            &DocOp::SetSections {
+                sections: vec![crate::model::SectionProps {
+                    id: "s1".into(),
+                    orientation: Some("landscape".into()),
+                    margins_mm: Some(15),
+                    restart_page_numbers: false,
+                }],
+            },
+        );
+        assert_eq!(doc.sections.len(), 1);
+        assert_eq!(doc.sections[0].orientation.as_deref(), Some("landscape"));
+        assert_eq!(doc.sections[0].margins_mm, Some(15));
+    }
 
     #[test]
     fn sync_merge_two_clients() {

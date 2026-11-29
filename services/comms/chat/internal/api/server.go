@@ -32,10 +32,18 @@ func (s *Server) Register(mux *http.ServeMux) {
 
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 	mode := "memory"
+	backend := "pg-lite"
 	if s.Store != nil {
 		mode = s.Store.Backend()
 	}
-	writeJSON(w, map[string]string{"status": "ok", "service": "era-chat", "storage_mode": mode})
+	writeJSON(w, map[string]any{
+		"status":             "ok",
+		"service":            "era-chat",
+		"storage_mode":       mode,
+		"backend":            backend,
+		"matrix_federation":  false,
+		"homeserver":         "stub",
+	})
 }
 
 // tenantID uses principal from httpauth.Wrap (JWT claims / DEV / internal).

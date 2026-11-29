@@ -479,3 +479,109 @@ pub async fn sheet_import_xlsx_dialog(
     g.import_xlsx_bytes(&bytes).map_err(map_tables_err)?;
     Ok(g.snapshot())
 }
+
+fn hybrid_app_data() -> Result<PathBuf, String> {
+    dirs::data_dir()
+        .map(|p| p.join("era-office"))
+        .ok_or_else(|| "no app data dir".into())
+}
+
+/// PAPER-09 — read Solo↔Drive binding map (ADR-0031).
+#[tauri::command]
+pub fn hybrid_map_get() -> Result<crate::hybrid::HybridMap, String> {
+    let dir = hybrid_app_data()?;
+    crate::hybrid::load_map(&dir).map_err(|e| e.to_string())
+}
+
+/// PAPER-09 — bind local path to Drive object id after successful PutVersion.
+#[tauri::command]
+pub fn hybrid_bind_local(
+    local_path: String,
+    drive_object_id: String,
+    folder_id: Option<String>,
+) -> Result<(), String> {
+    let dir = hybrid_app_data()?;
+    crate::hybrid::bind_local(&dir, &local_path, &drive_object_id, folder_id)
+        .map_err(|e| e.to_string())
+}
+
+/// PAPER-09 — preflight: require server_url + token (Class C fail-closed if missing).
+#[tauri::command]
+pub fn hybrid_save_to_drive_preflight(
+    cfg: State<'_, ConfigState>,
+    access_token: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let g = cfg.0.lock().map_err(|e| e.to_string())?;
+    let Some(url) = g.server_url.clone().filter(|u| !u.is_empty()) else {
+        return Err(crate::hybrid::HybridError::NoServer.to_string());
+    };
+    if access_token.as_deref().unwrap_or("").is_empty() {
+        return Err(crate::hybrid::HybridError::NoToken.to_string());
+    }
+    Ok(serde_json::json!({
+        "ok": true,
+        "server_url": url,
+        "profile": format!("{:?}", g.profile),
+        "note": "ADR-0031 v1: use hybrid_save_to_drive / hybrid_open_from_drive"
+    }))
+}
+
+#[tauri::command]
+pub fn hybrid_save_to_drive(
+    cfg: State<'_, ConfigState>,
+    local_path: String,
+    access_token: String,
+    folder_id: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let g = cfg.0.lock().map_err(|e| e.to_string())?;
+    let url = g
+        .server_url
+        .clone()
+        .filter(|u| !u.is_empty())
+        .ok_or_else(|| crate::hybrid::HybridError::NoServer.to_string())?;
+    let dir = hybrid_app_data()?;
+    let id = crate::hybrid::save_file_to_drive(
+        &dir,
+        &url,
+        &access_token,
+        PathBuf::from(&local_path).as_path(),
+        folder_id.as_deref(),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({ "drive_object_id": id, "local_path": local_path }))
+}
+
+#[tauri::command]
+pub fn hybrid_open_from_drive(
+    cfg: State<'_, ConfigState>,
+    object_id: String,
+    dest_path: String,
+    access_token: String,
+    overwrite: bool,
+) -> Result<serde_json::Value, String> {
+    let dest = PathBuf::from(&dest_path);
+    if dest.exists() && !overwrite {
+        return Err("file exists — set overwrite=true after confirm dialog".into());
+    }
+    let g = cfg.0.lock().map_err(|e| e.to_string())?;
+    let url = g
+        .server_url
+        .clone()
+        .filter(|u| !u.is_empty())
+        .ok_or_else(|| crate::hybrid::HybridError::NoServer.to_string())?;
+    let dir = hybrid_app_data()?;
+    crate::hybrid::open_file_from_drive(&dir, &url, &access_token, &object_id, &dest)
+        .map_err(|e| e.to_string())?;
+    Ok(serde_json::json!({ "path": dest_path, "drive_object_id": object_id }))
+}
+
+#[tauri::command]
+pub fn solo_sign_bytes(payload_b64: String) -> Result<serde_json::Value, String> {
+    use base64::Engine;
+    let dir = hybrid_app_data()?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(payload_b64.as_bytes())
+        .map_err(|e| e.to_string())?;
+    let bundle = crate::solo_sign::sign_bytes(&dir, &bytes).map_err(|e| e.to_string())?;
+    Ok(serde_json::to_value(bundle).map_err(|e| e.to_string())?)
+}

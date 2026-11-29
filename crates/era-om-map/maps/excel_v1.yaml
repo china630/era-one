@@ -1,0 +1,41 @@
+# ERA EOM v1 — VBA → Era Object Model (Phase C / ADR-0032)
+version: "1.0"
+product: excel
+patterns:
+  - id: sheets_range_value_set
+    fidelity: exact
+    note: 'Sheets("X").Range("A1").Value = v'
+  - id: worksheets_range_value_set
+    fidelity: exact
+  - id: range_value_set_active
+    fidelity: approx
+    diagnostic: W_APPROX_OM
+    note: 'Range("A1").Value = v uses sheet(__active__)'
+  - id: cells_value_set
+    fidelity: exact
+    note: 'Cells(r,c).Value = v → A1 via helper'
+  - id: range_value_get
+    fidelity: exact
+  - id: clear_contents
+    fidelity: exact
+  - id: msgbox
+    fidelity: exact
+  - id: inputbox
+    fidelity: exact
+  - id: createobject
+    fidelity: error
+    diagnostic: E_CREATE_OBJECT
+  - id: declare
+    fidelity: error
+    diagnostic: E_WIN32_DECLARE
+  - id: pivot
+    fidelity: error
+    diagnostic: E_UNSUPPORTED_OM
+eom_surface:
+  - workbook.sheet
+  - sheet.range
+  - range.getValues
+  - range.setValues
+  - range.clear
+  - ui.msgBox
+  - ui.inputBox

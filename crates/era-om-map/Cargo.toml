@@ -1,0 +1,22 @@
+[package]
+name = "era-om-map"
+version = "0.1.0"
+edition = "2021"
+description = "ERA Office EOM v1 mapper VBA OM → EraIr (Phase C; ADR-0032)"
+publish = false
+
+[lib]
+name = "era_om_map"
+path = "src/lib.rs"
+
+[dependencies]
+era-vba-ast = { path = "../era-vba-ast" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+
+[dev-dependencies]
+era-migrate-emit = { path = "../era-migrate-emit" }
+era-vba-extract = { path = "../era-vba-extract" }
+era-vba-form = { path = "../era-vba-form" }
+serde_json = "1"

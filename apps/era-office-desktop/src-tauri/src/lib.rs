@@ -4,13 +4,18 @@
 pub mod commands;
 pub mod config;
 pub mod corp;
+pub mod hybrid;
 pub mod license;
 pub mod sku;
 pub mod solo;
 pub mod solo_bridge;
 pub mod solo_pres;
 pub mod solo_projects;
+pub mod solo_sign;
 pub mod solo_tables;
+
+#[cfg(test)]
+mod lab_demo;
 
 use std::sync::{Arc, Mutex};
 
@@ -161,6 +166,12 @@ pub fn run() {
             commands::sheet_save_as_dialog,
             commands::sheet_export_xlsx_dialog,
             commands::sheet_import_xlsx_dialog,
+            commands::hybrid_map_get,
+            commands::hybrid_bind_local,
+            commands::hybrid_save_to_drive_preflight,
+            commands::hybrid_save_to_drive,
+            commands::hybrid_open_from_drive,
+            commands::solo_sign_bytes,
         ])
         .setup(move |app| {
             let roots = solo_bridge::resolve_asset_roots();

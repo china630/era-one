@@ -2,7 +2,18 @@
 
 **Targets: Browser ❌ · Solo ✅ · Corporate ❌** (SKU modes affect Solo entry only)
 
-**Status:** [x] 2026-08-03 — scaffold + listing metadata + build evidence path. Store **publish** / EV signing = ops checklist (not automated).
+**Status:** [x] 2026-08-13 — scaffold + Docs/Tables NSIS first; WebView2 bootstrapper in installer. Store **publish** / EV signing = ops (cert purchase). macOS / Linux = **next stage**.
+
+## Public preview (Windows)
+
+| Requirement | How |
+|-------------|-----|
+| OS | Windows 10 **1809** (build 17763) or later, or Windows 11 |
+| WebView2 | NSIS `downloadBootstrapper` — installer fetches Runtime if missing |
+| First SKUs | **Documents** + **Tables** NSIS (`build-office-sku.ps1 -Sku docs` / `tables`) |
+| Later SKUs | Presentations · Projects · Suite hub |
+| Next OS | macOS (Apple notarization) · Linux (deb/rpm + WebKitGTK) — not this stage |
+| License | Preview year (first launch + 365d), then ERA1; EV Authenticode when cert exists |
 
 ## Product model
 
@@ -41,7 +52,7 @@ Privacy policy URL / Store screenshots: **ops slots** (see checklist) — no sec
 | AC-SKU-1 | `--sku=docs` opens Docs (no hub); `tables` → Tables; … | `sku.rs` unit tests; `solo_entry_go` + `ui/app.js` |
 | AC-SKU-2 | Per-SKU NSIS/tauri build with distinct identifier | `scripts/build-office-sku.ps1` + overlays; evidence log below |
 | AC-SKU-3 | Protocol/argv file path routes to product | `corp::file_path_from_args` + `handle_open_payload` |
-| AC-TEST | `cargo test -p era-office-desktop --lib` PASS | 35 tests; also `smoke-office-solo-lab.ps1` |
+| AC-TEST | `cargo test -p era-office-desktop --lib` PASS | 56 tests (2026-08-13); also `smoke-office-solo-lab.ps1` + `run-office-solo-lab-demo.ps1` |
 
 ## Build
 
@@ -73,36 +84,48 @@ Lab portable (all SKUs, one folder): `scripts/pack-office-solo-lab.ps1` → `dis
 | Lab smoke | `.\scripts\smoke-office-solo-lab.ps1` | `reports/office-solo-lab-smoke-*.log` |
 | SKU matrix SkipBundle | `.\scripts\build-office-sku-matrix.ps1` | `reports/office-sku-build-*.log` |
 | Full NSIS (optional) | `build-office-sku.ps1 -Sku <x>` | operator attaches console / CI artifact |
+| NSIS smoke | `.\scripts\smoke-office-sku-nsis.ps1 -Sku docs` | `reports/office-sku-nsis-*.log` |
 
-## EV / code signing (config only — no secrets in git)
+## EV / code signing (config only — no secrets in git) — SS-04
 
 Document in local/CI secrets store; wire when EV cert exists:
 
 | Item | Where | Notes |
 |------|-------|-------|
-| Certificate thumbprint | `tauri.conf.json` → `bundle.windows.certificateThumbprint` | Or env injected at CI |
+| Certificate thumbprint | `tauri.conf.json` / SKU overlay → `bundle.windows.certificateThumbprint` | Inject via CI secret; **never** commit |
 | Timestamp URL | `bundle.windows.timestampUrl` | Org TSA |
 | Digest | `bundle.windows.digestAlgorithm` | e.g. `sha256` |
 | Sign command override | `bundle.windows.signCommand` | Optional custom |
+| CI secret names (suggested) | `ERA_EV_CERT_THUMBPRINT`, `ERA_EV_TIMESTAMP_URL` | Ops-owned |
 
-Never commit `.pfx`, passwords, or Partner Center API keys.
+Never commit `.pfx`, passwords, or Partner Center API keys. Control **SS-04** = slots documented (actual signing may wait for cert purchase).
+
+## Brand / screenshots — SS-06
+
+See [Office-Stage-Solo-Brand-Brief.md](Office-Stage-Solo-Brand-Brief.md). Placeholders `icons/sku-*` until designer drop.
+
+## License activate UX — SS-07
+
+Solo hub (`/`) includes License panel: preview year (first launch + 365d, full save) or paste ERA1 token → `POST /api/v1/solo/license` → persists under config dir `era-office/solo-license.token` (env `ERA_SOLO_LICENSE` still wins). Signing seed is **test-only** (not in release). Evidence: `license.rs` tests + Lab-Demo row 10.
 
 ## Ops checklist (Store / EV — out of automated code)
 
-- [ ] EV code-signing certificate + `tauri` windows sign config (table above)
-- [ ] Microsoft Partner Center listings (4 SKUs + suite optional + privacy policy URL)
-- [ ] Confirm file associations + `era-office://` after NSIS install; deep-link plugin only if missing
-- [ ] Branded Store icons / screenshots per SKU (replace `icons/sku-*` placeholders)
+- [x] EV config slots documented (table above) — SS-04
+- [ ] EV certificate purchased + live signing in CI
+- [ ] Microsoft Partner Center listings upload (4 SKUs + privacy URL + screenshots) — **SS-05 human**
+- [ ] Confirm file associations + `era-office://` after NSIS install (`smoke-office-sku-nsis.ps1`); deep-link plugin only if missing — SS-03
+- [x] Brand brief written — SS-06; [ ] final icons/screenshots
+- [x] License activate UX (hub) — SS-07
 - [ ] Mail / Office AI Solo — **not** in this stage (remain hidden)
 - [ ] MDM managed Corporate `server_url` — see [Corp-Lab-Demo](Office-Stage-Corp-Lab-Demo.md)
 
-**Matrix:** Store publish / EV remain `[ ]`; Sell Solo = lab / internal until EV ([Product-Readiness](Office-Product-Readiness-Matrix.md) § Desktop).
+**Matrix:** Store publish / EV remain `[ ]` until cert. Sell Solo = Windows **preview year** for Docs/Tables NSIS (unsigned until EV); Pres/Projects later; macOS/Linux next stage. See [Product-Readiness](Office-Product-Readiness-Matrix.md) § Desktop.
 
 ## Related
 
 - [Office-Stage-Solo-Lab-Demo.md](Office-Stage-Solo-Lab-Demo.md)
-- [Office-Stage-Solo-Pres-Spec.md](Office-Stage-Solo-Pres-Spec.md)
-- [Office-Stage-Solo-Projects-Spec.md](Office-Stage-Solo-Projects-Spec.md)
+- [Office-Stage-Solo-Pres-Spec.md](archive/office-stage/Office-Stage-Solo-Pres-Spec.md)
+- [Office-Stage-Solo-Projects-Spec.md](archive/office-stage/Office-Stage-Solo-Projects-Spec.md)
 - [Office-Stage-Corp-Lab-Demo.md](Office-Stage-Corp-Lab-Demo.md)
 - [Office-Roadmap.md](Office-Roadmap.md)
 - [Office-Product-Readiness-Matrix.md](Office-Product-Readiness-Matrix.md)

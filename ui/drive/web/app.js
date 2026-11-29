@@ -1679,11 +1679,7 @@
     });
   }
 
-  async function createOfficeObject(apiPath, name, hrefPrefix, label) {
-    if (!localStorage.getItem('era_token')) {
-      setAuthStatus('Sign in first', true);
-      return;
-    }
+  function driveIdentity() {
     const token = localStorage.getItem('era_token') || '';
     let tenantId = 't-demo';
     let userId = 'u-alice';
@@ -1693,17 +1689,32 @@
       if (p.tenant_id) tenantId = p.tenant_id;
       if (p.sub) userId = p.sub;
     } catch (_) {}
+    return { token, tenantId, userId };
+  }
+
+  async function createOfficeObject(apiPath, name, hrefPrefix, label, seed) {
+    if (!localStorage.getItem('era_token')) {
+      setAuthStatus('Sign in first', true);
+      return;
+    }
+    const { token, tenantId, userId } = driveIdentity();
+    const body = {
+      tenant_id: tenantId,
+      user_id: userId,
+      name,
+    };
+    if (seed) {
+      if (seed.document) body.document = seed.document;
+      if (seed.sheet) body.sheet = seed.sheet;
+      if (seed.deck) body.deck = seed.deck;
+    }
     const createOpts = {
       method: 'POST',
       headers: {
         Authorization: 'Bearer ' + token,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        tenant_id: tenantId,
-        user_id: userId,
-        name,
-      }),
+      body: JSON.stringify(body),
     };
     const res =
       window.EraOfficeShell && EraOfficeShell.authFetch
@@ -1721,7 +1732,110 @@
       setAuthStatus(label + ' failed: no drive_object_id', true);
       return;
     }
+    if (window.EraScenarioDepth) {
+      EraScenarioDepth.pushRecent({
+        kind: hrefPrefix.includes('docs')
+          ? 'docs'
+          : hrefPrefix.includes('tables')
+            ? 'tables'
+            : hrefPrefix.includes('presentations')
+              ? 'presentations'
+              : 'projects',
+        id: data.drive_object_id,
+        title: name,
+        href: hrefPrefix + data.drive_object_id,
+      });
+    }
     location.href = hrefPrefix + data.drive_object_id;
+  }
+
+  async function createFromTemplateEntry(entry) {
+    if (!window.EraScenarioDepth) {
+      setAuthStatus('Templates helper not loaded', true);
+      return;
+    }
+    closeNewMenu();
+    setAuthStatus('Creating from template…', false);
+    const loaded = await EraScenarioDepth.loadTemplate(entry);
+    const stamp = Date.now();
+    if (entry.kind === 'docs') {
+      await createOfficeObject(
+        '/api/v1/docs',
+        entry.title + '-' + stamp + '.erad',
+        '/docs/',
+        'Template ' + entry.title,
+        { document: loaded.data }
+      );
+    } else if (entry.kind === 'tables') {
+      await createOfficeObject(
+        '/api/v1/tables',
+        entry.title + '-' + stamp + '.erat',
+        '/tables/',
+        'Template ' + entry.title,
+        { sheet: loaded.data }
+      );
+    } else if (entry.kind === 'presentations') {
+      await createOfficeObject(
+        '/api/v1/presentations',
+        entry.title + '-' + stamp + '.erap',
+        '/presentations/',
+        'Template ' + entry.title,
+        { deck: loaded.data }
+      );
+    }
+  }
+
+  async function populateTemplateMenu() {
+    const host = document.getElementById('newTemplateList');
+    if (!host || !window.EraScenarioDepth) return;
+    host.innerHTML = '';
+    try {
+      const man = await EraScenarioDepth.loadManifest();
+      (man.templates || []).forEach((entry) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('role', 'menuitem');
+        btn.textContent = 'Template: ' + entry.title;
+        btn.title = entry.description || entry.title;
+        btn.addEventListener('click', () => {
+          createFromTemplateEntry(entry).catch(() => {});
+        });
+        host.appendChild(btn);
+      });
+    } catch (e) {
+      const p = document.createElement('p');
+      p.className = 'era-hint';
+      p.textContent = 'Templates unavailable';
+      host.appendChild(p);
+    }
+  }
+
+  function renderRecentList() {
+    const ul = document.getElementById('recentList');
+    if (!ul || !window.EraScenarioDepth) return;
+    const items = EraScenarioDepth.listRecent(8);
+    ul.innerHTML = '';
+    if (!items.length) {
+      const li = document.createElement('li');
+      li.className = 'era-hint';
+      li.textContent = 'No recent files yet';
+      ul.appendChild(li);
+      return;
+    }
+    items.forEach((it) => {
+      const li = document.createElement('li');
+      li.style.cssText = 'padding:.25rem 0;display:flex;gap:.5rem;align-items:center';
+      const a = document.createElement('a');
+      a.href = it.href || '#';
+      a.textContent = it.title || it.id || 'Untitled';
+      a.style.cssText = 'font-weight:600;color:var(--era-accent);text-decoration:none';
+      const meta = document.createElement('span');
+      meta.className = 'era-hint';
+      meta.textContent = (it.kind || '') + ' · ' + EraScenarioDepth.formatRecentTime(it.at);
+      li.appendChild(a);
+      li.appendChild(meta);
+      ul.appendChild(li);
+    });
   }
 
   const newMenuBtn = document.getElementById('newMenuBtn');
@@ -1899,5 +2013,7 @@
     if (EraOfficeShell.initChrome) EraOfficeShell.initChrome({ moduleId: 'drive', commentsToggle: null, menubar: false });
   }
   applyDriveView();
+  populateTemplateMenu().catch(() => {});
+  renderRecentList();
   refreshFiles().catch(() => {});
 })();

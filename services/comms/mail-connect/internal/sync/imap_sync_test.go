@@ -17,6 +17,14 @@ func TestResolvePassword(t *testing.T) {
 	}
 }
 
+func TestResolvePasswordMissingFailClosed(t *testing.T) {
+	os.Unsetenv("ERA_CONNECT_SECRET_NOPE")
+	_, err := sync.ResolvePassword("vault://nope")
+	if err == nil {
+		t.Fatal("expected fail-closed error")
+	}
+}
+
 func TestStartSync_RealIMAP(t *testing.T) {
 	addr, stop, err := imapclient.StartTestServer(map[string][]byte{
 		"1": []byte("Subject: hi\r\n\r\nbody-one"),

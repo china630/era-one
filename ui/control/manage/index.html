@@ -3,7 +3,7 @@
 <title>ERA Control — Manage</title><link rel="stylesheet" href="/control-assets/control.css"/><link rel="stylesheet" href="/control-assets/era-chrome.css"/></head>
 <body><main>
 <div class="era-topbar"><h1>Manage</h1><div class="era-meta"><span id="era-role-meta"></span></div></div>
-<div class="era-banner">Enforce: decision + effect=telemetry_only (or LIVE user_land). Kernel OS block = WHQL ⏸. Do not claim TerminateProcess.</div>
+<div class="era-banner">Enforce: JSON <code>blocked</code> = policy decision; OS kill only if <code>effect=user_land_block</code> (LIVE) or WHQL minifilter (⏸). Always read <code>effect</code> + <code>kernel_hook</code>. Do not claim TerminateProcess.</div>
 <div class="era-card"><h2>Asset detail</h2>
 <input id="node" placeholder="node_id"/><button class="era-btn" id="loadAsset">Load</button>
 <pre id="assetOut" class="era-muted" style="white-space:pre-wrap;font-size:0.8rem"></pre></div>

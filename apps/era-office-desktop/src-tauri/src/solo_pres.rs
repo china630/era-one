@@ -9,7 +9,7 @@ use era_pres_core::model::ErapDeck;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::license::{self, LicenseStatus, DEMO_SLIDE_CAP};
+use crate::license::{self, LicenseStatus};
 
 #[derive(Debug, Error)]
 pub enum SoloPresError {
@@ -21,8 +21,8 @@ pub enum SoloPresError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Any(#[from] anyhow::Error),
-    #[error("demo limit: deck has {slides} slides (cap {cap}); activate license to save")]
-    DemoLimit { slides: usize, cap: usize },
+    #[error("preview expired; activate an ERA1 license to save")]
+    PreviewExpired,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,9 +48,7 @@ impl Default for SoloPresState {
             path: None,
             deck: ErapDeck::empty(),
             dirty: false,
-            license_token: std::env::var("ERA_SOLO_LICENSE")
-                .ok()
-                .filter(|s| !s.is_empty()),
+            license_token: license::resolve_stored_token(),
         }
     }
 }
@@ -129,14 +127,10 @@ impl SoloPresState {
     }
 
     fn gate_save(&self) -> Result<(), SoloPresError> {
-        let st = self.license_status();
-        if !st.can_save {
-            return Err(SoloPresError::DemoLimit {
-                slides: self.deck.slides.len(),
-                cap: DEMO_SLIDE_CAP,
-            });
+        if self.license_status().can_save {
+            return Ok(());
         }
-        Ok(())
+        Err(SoloPresError::PreviewExpired)
     }
 
     pub fn save_to(&mut self, path: &Path) -> Result<(), SoloPresError> {
@@ -203,22 +197,26 @@ impl SoloPresState {
         self.dirty = true;
         Ok(())
     }
+
+    pub fn set_license_token(&mut self, token: Option<String>) {
+        self.license_token = token.filter(|s| !s.is_empty());
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
 
     #[test]
     fn erap_roundtrip() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("t.erap");
-        let mut st = SoloPresState::default();
-        st.deck.slides[0].set_title_plain("Hello");
-        st.save_to(&path).unwrap();
-        let mut st2 = SoloPresState::default();
-        st2.open_path(&path).unwrap();
-        assert_eq!(st2.deck.slides[0].title(), "Hello");
+        crate::license::with_test_config(|dir| {
+            let path = dir.join("t.erap");
+            let mut st = SoloPresState::default();
+            st.deck.slides[0].set_title_plain("Hello");
+            st.save_to(&path).unwrap();
+            let mut st2 = SoloPresState::default();
+            st2.open_path(&path).unwrap();
+            assert_eq!(st2.deck.slides[0].title(), "Hello");
+        });
     }
 }

@@ -8,7 +8,11 @@ import (
 	"time"
 )
 
-// CalendarItem — migrated calendar event.
+// WriteStatus reports calendar migration depth for Gap-List honesty (CD-M-06).
+func WriteStatus() string {
+	return "stub: EWS calendar→store write-path not wired; ICS parse lab only"
+}
+
 type CalendarItem struct {
 	ID      string
 	Subject string

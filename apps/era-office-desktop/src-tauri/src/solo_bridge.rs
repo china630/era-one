@@ -74,12 +74,16 @@ pub struct BridgeHandle {
 #[derive(Serialize)]
 struct CreateDocResponse {
     drive_object_id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    warnings: Vec<String>,
 }
 
 #[derive(Deserialize)]
 struct CreateDocRequest {
     #[serde(default)]
     name: Option<String>,
+    #[serde(default)]
+    document: Option<EradDocument>,
 }
 
 #[derive(Deserialize)]
@@ -92,6 +96,10 @@ struct SnapshotBody {
 struct CreateNamedRequest {
     #[serde(default)]
     name: Option<String>,
+    #[serde(default)]
+    sheet: Option<era_tables_core::model::EratSheet>,
+    #[serde(default)]
+    deck: Option<ErapDeck>,
 }
 
 #[derive(Deserialize)]
@@ -222,6 +230,7 @@ pub fn router(state: BridgeState) -> Router {
         .route("/api/v1/docs/:id/export/docx", post(export_docx_ep))
         .route("/api/v1/docs/:id/export/rtf", post(export_rtf_ep))
         .route("/api/v1/docs/:id/export/odt", post(export_odt_ep))
+        .route("/api/v1/docs/:id/export/pdf", post(export_pdf_ep))
         .route("/api/v1/docs/:id/sync", get(sync_ws))
         // Tables API
         .route("/api/v1/tables", post(create_table))
@@ -286,6 +295,7 @@ pub fn router(state: BridgeState) -> Router {
         .route("/api/v1/solo/file/open", post(solo_file_open))
         .route("/api/v1/solo/file/save", post(solo_file_save))
         .route("/api/v1/solo/file/save-as", post(solo_file_save_as))
+        .route("/api/v1/solo/license", get(solo_license_get).post(solo_license_set))
         .route("/login", get(login_stub))
         .with_state(state)
 }
@@ -346,6 +356,20 @@ fn inject_boot(mut html: String, static_prefix: &str) -> String {
             1,
         );
     }
+    if !html.contains("__ERA_SOLO__") {
+        html = html.replacen(
+            "<head>",
+            "<head>\n  <script>window.__ERA_SOLO__=true;</script>",
+            1,
+        );
+    }
+    if !html.contains("era-scenario-depth.js") {
+        html = html.replacen(
+            "<script src=\"/office-assets/icons.js\"></script>",
+            "<script src=\"/office-assets/era-scenario-depth.js\"></script>\n  <script src=\"/office-assets/icons.js\"></script>",
+            1,
+        );
+    }
     let app_tag = format!("<script src=\"/{static_prefix}/app.js\"></script>");
     let boot_before_app =
         format!("<script src=\"/solo-docs-boot.js\"></script>\n  {app_tag}");
@@ -389,6 +413,13 @@ async fn hub_index() -> Html<&'static str> {
       text-decoration:none;color:inherit;font-weight:600}
     a:hover{border-color:#2f6fed;background:#eef3fc}
     a span{display:block;font-weight:400;font-size:.85rem;color:#5c6770;margin-top:.2rem}
+    .lic{margin-top:1.75rem;padding:1rem;background:#fff;border:1px solid #d8dee6;border-radius:8px}
+    .lic h2{font-size:1rem;margin:0 0 .5rem}
+    .lic textarea{width:100%;min-height:4.5rem;box-sizing:border-box;font:12px/1.35 Consolas,monospace}
+    .lic .row{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem;align-items:center}
+    .lic button{padding:.4rem .75rem;border:1px solid #2f6fed;background:#2f6fed;color:#fff;border-radius:6px;cursor:pointer}
+    .lic button.sec{background:#fff;color:#1a1d21;border-color:#d8dee6}
+    #licStatus{font-size:.85rem;color:#5c6770}
   </style>
 </head>
 <body class="era-solo">
@@ -401,7 +432,39 @@ async fn hub_index() -> Html<&'static str> {
       <li><a href="/presentations/solo">Presentations<span>Slides · .erap</span></a></li>
       <li><a href="/projects/solo">Projects<span>Board &amp; tasks</span></a></li>
     </ul>
+    <section class="lic" aria-label="License">
+      <h2>License</h2>
+      <p id="licStatus">Loading…</p>
+      <label for="licToken">ERA1 token</label>
+      <textarea id="licToken" placeholder="ERA1...." spellcheck="false"></textarea>
+      <div class="row">
+        <button type="button" id="licActivate">Activate</button>
+        <button type="button" class="sec" id="licClear">Clear token (keep preview year)</button>
+      </div>
+    </section>
   </main>
+  <script>
+  (function(){
+    function refresh(){
+      fetch('/api/v1/solo/license').then(function(r){return r.json()}).then(function(s){
+        var el=document.getElementById('licStatus');
+        if(!el)return;
+        el.textContent=(s.message||s.mode||'')+(s.preview_days_left!=null?(' · '+s.preview_days_left+'d'):'');
+      }).catch(function(){});
+    }
+    document.getElementById('licActivate').onclick=function(){
+      var t=(document.getElementById('licToken').value||'').trim();
+      fetch('/api/v1/solo/license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:t||null})})
+        .then(function(r){return r.json()}).then(function(){refresh();}).catch(function(){});
+    };
+    document.getElementById('licClear').onclick=function(){
+      document.getElementById('licToken').value='';
+      fetch('/api/v1/solo/license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:null})})
+        .then(function(){refresh();});
+    };
+    refresh();
+  })();
+  </script>
 </body>
 </html>"#,
     )
@@ -502,6 +565,59 @@ fn mime_guess(path: &Path) -> &'static str {
     }
 }
 
+#[derive(Deserialize)]
+struct LicenseSetBody {
+    #[serde(default)]
+    token: Option<String>,
+}
+
+async fn solo_license_get(State(state): State<BridgeState>) -> Result<Json<Value>, StatusCode> {
+    let g = state
+        .solo
+        .lock()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let st = g.license_status();
+    serde_json::to_value(&st)
+        .map(Json)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn solo_license_set(
+    State(state): State<BridgeState>,
+    Json(body): Json<LicenseSetBody>,
+) -> Result<Json<Value>, StatusCode> {
+    let token = body.token.filter(|s| !s.trim().is_empty());
+    {
+        let mut d = state
+            .solo
+            .lock()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        d.set_license_token(token.clone());
+    }
+    {
+        let mut t = state
+            .tables
+            .lock()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        t.set_license_token(token.clone());
+    }
+    {
+        let mut p = state
+            .pres
+            .lock()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        p.set_license_token(token.clone());
+    }
+    {
+        let mut j = state
+            .projects
+            .lock()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        j.set_license_token(token);
+    }
+    solo_license_get(State(state)).await
+}
+
 async fn serve_boot_js(State(state): State<BridgeState>) -> Response {
     file_response(&state.boot_js)
 }
@@ -527,11 +643,16 @@ async fn create_doc(
         .lock()
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     g.new_doc();
+    if let Some(doc) = req.document {
+        g.doc = doc;
+        g.dirty = true;
+    }
     if let Some(name) = req.name {
         g.title = name;
     }
     Ok(Json(CreateDocResponse {
         drive_object_id: SOLO_DOC_ID.into(),
+        warnings: vec![],
     }))
 }
 
@@ -586,8 +707,18 @@ async fn import_doc(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     g.import_docx_bytes(&docx)
         .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let mut warnings = vec![
+        "DOCX import is best-effort; complex Word features may be simplified.".into(),
+    ];
+    if g.doc.legacy_features_dropped {
+        warnings.insert(
+            0,
+            "Some legacy Word/OOXML features were simplified or dropped on import.".into(),
+        );
+    }
     Ok(Json(CreateDocResponse {
         drive_object_id: SOLO_DOC_ID.into(),
+        warnings,
     }))
 }
 
@@ -668,6 +799,27 @@ async fn export_odt_ep(
         .unwrap())
 }
 
+async fn export_pdf_ep(
+    State(state): State<BridgeState>,
+    AxumPath(_id): AxumPath<String>,
+) -> Result<Response, StatusCode> {
+    let g = state
+        .solo
+        .lock()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let bytes =
+        era_docs_core::convert::export_pdf(&g.doc).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "application/pdf")
+        .header(
+            header::CONTENT_DISPOSITION,
+            "attachment; filename=\"export.pdf\"",
+        )
+        .body(Body::from(bytes))
+        .unwrap())
+}
+
 async fn drive_meta(State(state): State<BridgeState>) -> Json<Value> {
     let name = state
         .solo
@@ -729,7 +881,9 @@ async fn solo_file_open(
     axum::extract::Query(q): axum::extract::Query<SoloFileQuery>,
 ) -> Result<Json<CreateDocResponse>, StatusCode> {
     let product = q.product.as_deref().unwrap_or("docs");
-    let path = {
+    let path = if let Some(p) = q.path.as_ref().filter(|s| !s.is_empty()) {
+        PathBuf::from(p)
+    } else {
         let product = product.to_string();
         tokio::task::spawn_blocking(move || pick_open_for(&product))
             .await
@@ -768,13 +922,14 @@ async fn solo_file_open(
     }
     Ok(Json(CreateDocResponse {
         drive_object_id: SOLO_DOC_ID.into(),
+        warnings: vec![],
     }))
 }
 
 async fn solo_file_save(
     State(state): State<BridgeState>,
     axum::extract::Query(q): axum::extract::Query<SoloFileQuery>,
-) -> Result<StatusCode, StatusCode> {
+) -> Result<Json<Value>, StatusCode> {
     let product = q.product.as_deref().unwrap_or("docs");
     let needs_as = match product {
         "tables" => state
@@ -803,44 +958,45 @@ async fn solo_file_save(
             .is_none(),
     };
     if needs_as {
-        let _ = solo_file_save_as(State(state), axum::extract::Query(q)).await?;
-        return Ok(StatusCode::OK);
+        return solo_file_save_as(State(state), axum::extract::Query(q)).await;
     }
-    match product {
+    let path = match product {
         "tables" => {
-            state
+            let mut g = state
                 .tables
                 .lock()
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                .save()
-                .map_err(|_| StatusCode::FORBIDDEN)?;
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            g.save().map_err(|_| StatusCode::FORBIDDEN)?;
+            g.path.clone()
         }
         "presentations" => {
-            state
+            let mut g = state
                 .pres
                 .lock()
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                .save()
-                .map_err(|_| StatusCode::FORBIDDEN)?;
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            g.save().map_err(|_| StatusCode::FORBIDDEN)?;
+            g.path.clone()
         }
         "projects" => {
-            state
+            let mut g = state
                 .projects
                 .lock()
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                .save()
-                .map_err(|_| StatusCode::FORBIDDEN)?;
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            g.save().map_err(|_| StatusCode::FORBIDDEN)?;
+            g.path.clone()
         }
         _ => {
-            state
+            let mut g = state
                 .solo
                 .lock()
-                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                .save()
-                .map_err(|_| StatusCode::FORBIDDEN)?;
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            g.save().map_err(|_| StatusCode::FORBIDDEN)?;
+            g.path.clone()
         }
-    }
-    Ok(StatusCode::OK)
+    };
+    Ok(Json(json!({
+        "path": path.map(|p| p.display().to_string()).unwrap_or_default()
+    })))
 }
 
 async fn solo_file_save_as(
@@ -896,6 +1052,9 @@ async fn solo_file_save_as(
 struct SoloFileQuery {
     #[serde(default)]
     product: Option<String>,
+    /// Absolute path — open recent without dialog (Wave D DD-03).
+    #[serde(default)]
+    path: Option<String>,
 }
 
 fn pick_open_for(product: &str) -> Option<PathBuf> {
@@ -963,12 +1122,20 @@ async fn create_table(
         .lock()
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     g.new_sheet();
+    if let Some(mut sheet) = req.sheet {
+        sheet.normalize_tabs();
+        recalc(&mut sheet);
+        g.sheet = sheet;
+        g.dirty = true;
+        g.path = None;
+    }
     if let Some(name) = req.name {
         g.sheet.name = name;
     }
     g.sheet.drive_object_id = SOLO_DOC_ID.into();
     Ok(Json(CreateDocResponse {
         drive_object_id: SOLO_DOC_ID.into(),
+        warnings: vec![],
     }))
 }
 
@@ -1008,6 +1175,7 @@ async fn import_table_xlsx(
     g.sheet.drive_object_id = SOLO_DOC_ID.into();
     Ok(Json(CreateDocResponse {
         drive_object_id: SOLO_DOC_ID.into(),
+        warnings: vec![],
     }))
 }
 
@@ -1035,6 +1203,7 @@ async fn import_table_ods(
     g.sheet.drive_object_id = SOLO_DOC_ID.into();
     Ok(Json(CreateDocResponse {
         drive_object_id: SOLO_DOC_ID.into(),
+        warnings: vec![],
     }))
 }
 
@@ -1112,10 +1281,24 @@ async fn handle_tables_sync(socket: WebSocket, state: BridgeState) {
                 .and_then(|v| serde_json::from_value::<SheetOp>(v).ok()),
         };
         if let Some(op) = op {
-            if let Ok(mut g) = state.tables.lock() {
+            // Dual-target parity with Platform TE-T03: post-recalc cell snapshot (not ack-only).
+            let envelope = if let Ok(mut g) = state.tables.lock() {
                 apply_sheet_op(&mut g.sheet, &op);
                 recalc(&mut g.sheet);
                 g.dirty = true;
+                serde_json::to_string(&json!({
+                    "op": op,
+                    "version": 0u64,
+                    "author_id": "solo-user",
+                    "cells": g.sheet.cells,
+                    "active_sheet": g.sheet.active_sheet,
+                }))
+                .ok()
+            } else {
+                None
+            };
+            if let Some(payload) = envelope {
+                let _ = sink.send(Message::Text(payload)).await;
             }
             let _ = sink.send(Message::Text("ack".into())).await;
         }
@@ -1159,9 +1342,12 @@ async fn create_deck(
         .lock()
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     g.new_deck();
+    if let Some(deck) = req.deck {
+        g.set_deck(deck);
+    }
     if let Some(name) = req.name {
         g.deck.name = name;
-    } else {
+    } else if g.deck.name.is_empty() {
         g.deck.name = format!("Untitled-{}.erap", chrono_ish());
     }
     g.deck.drive_object_id = SOLO_DOC_ID.into();
@@ -1169,6 +1355,7 @@ async fn create_deck(
     g.deck.tenant_id = "solo".into();
     Ok(Json(CreateDocResponse {
         drive_object_id: SOLO_DOC_ID.into(),
+        warnings: vec![],
     }))
 }
 
@@ -1317,6 +1504,7 @@ async fn import_deck_pptx(
     g.deck.id = SOLO_DOC_ID.into();
     Ok(Json(CreateDocResponse {
         drive_object_id: SOLO_DOC_ID.into(),
+        warnings: vec![],
     }))
 }
 
@@ -1401,6 +1589,7 @@ async fn projects_create(
     g.set_name(&name);
     Ok(Json(CreateDocResponse {
         drive_object_id: id,
+        warnings: vec![],
     }))
 }
 
@@ -1518,6 +1707,105 @@ mod tests {
             boot_js: roots.boot_js,
             skin_css: roots.skin_css,
         }
+    }
+
+    #[test]
+    fn office_templates_fixtures_parse() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../testdata/office-templates");
+        let prikaz: EradDocument = serde_json::from_str(
+            &std::fs::read_to_string(root.join("prikaz.erad.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(prikaz.blocks.len() >= 4);
+        let smeta: era_tables_core::model::EratSheet = serde_json::from_str(
+            &std::fs::read_to_string(root.join("smeta.erat.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(!smeta.sheets.is_empty());
+        let deck: ErapDeck = serde_json::from_str(
+            &std::fs::read_to_string(root.join("pilot-deck.erap.json")).unwrap(),
+        )
+        .unwrap();
+        assert!(deck.slides.len() >= 2);
+    }
+
+    #[tokio::test]
+    async fn create_doc_from_template_seed() {
+        let state = test_state();
+        let app = router(state.clone());
+        let mut doc = EradDocument::empty();
+        doc.blocks[0].inlines[0].text = "SEED".into();
+        let body = json!({ "name": "seed.erad", "document": doc });
+        let res = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/docs")
+                    .header("content-type", "application/json")
+                    .body(Body::from(serde_json::to_vec(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let g = state.solo.lock().unwrap();
+        assert_eq!(g.doc.blocks[0].inlines[0].text, "SEED");
+        assert!(g.dirty);
+    }
+
+    #[test]
+    fn license_get_set_roundtrip() {
+        crate::license::with_test_config(|_| {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async {
+                let state = test_state();
+                let app = router(state.clone());
+                let res = app
+                    .clone()
+                    .oneshot(
+                        Request::builder()
+                            .uri("/api/v1/solo/license")
+                            .body(Body::empty())
+                            .unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(res.status(), StatusCode::OK);
+                let tok = crate::license::mint_test_token(&[crate::license::MODULE_SOLO]);
+                let res = app
+                    .clone()
+                    .oneshot(
+                        Request::builder()
+                            .method("POST")
+                            .uri("/api/v1/solo/license")
+                            .header("content-type", "application/json")
+                            .body(Body::from(
+                                serde_json::to_vec(&json!({ "token": tok })).unwrap(),
+                            ))
+                            .unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(res.status(), StatusCode::OK);
+                let bytes = res.into_body().collect().await.unwrap().to_bytes();
+                let v: Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(v["mode"], "licensed");
+                let _ = app
+                    .oneshot(
+                        Request::builder()
+                            .method("POST")
+                            .uri("/api/v1/solo/license")
+                            .header("content-type", "application/json")
+                            .body(Body::from(br#"{"token":null}"#.to_vec()))
+                            .unwrap(),
+                    )
+                    .await;
+                let _ = crate::license::save_token_file(None);
+            });
+        });
     }
 
     #[tokio::test]

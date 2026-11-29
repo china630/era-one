@@ -1,0 +1,16 @@
+[package]
+name = "era-office-pdf"
+version = "0.1.0"
+edition = "2021"
+description = "ERA Office PDF pipeline — PdfJob IR + render (ADR-0029; Paper-03)"
+publish = false
+
+[features]
+default = ["rust_basic"]
+rust_basic = ["dep:printpdf"]
+chrome = []
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+printpdf = { version = "0.7", optional = true }

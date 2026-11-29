@@ -332,12 +332,32 @@ func (s *Server) handleSessionByID(w http.ResponseWriter, r *http.Request) {
 	if !s.requirePAM(w) {
 		return
 	}
+	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/sessions/"), "/")
+	if rest == "" {
+		http.NotFound(w, r)
+		return
+	}
+	// CD-C-04: POST …/recording/video → 501 (Guacamole not shipped).
+	if parts := strings.Split(rest, "/"); len(parts) == 3 && parts[1] == "recording" && parts[2] == "video" {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if err := recording.StartVideo(parts[0]); err != nil {
+			writeJSON(w, http.StatusNotImplemented, map[string]any{
+				"error": err.Error(), "recording": "unsupported", "supported": "metadata",
+			})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"recording": "video"})
+		return
+	}
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/v1/sessions/"), "/")
-	if id == "" || s.Sessions == nil {
+	id := rest
+	if s.Sessions == nil {
 		http.NotFound(w, r)
 		return
 	}

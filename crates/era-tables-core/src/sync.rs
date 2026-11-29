@@ -103,6 +103,20 @@ pub enum SheetOp {
         #[serde(default)]
         scenarios: Option<serde_json::Value>,
     },
+    /// Wave TA: replace workbook named ranges map.
+    SetNamedRanges {
+        #[serde(default)]
+        ranges: std::collections::BTreeMap<String, String>,
+    },
+    /// Wave NX–NC: named formula aliases (≠ LAMBDA).
+    SetNamedFunctions {
+        #[serde(default)]
+        functions: std::collections::BTreeMap<String, String>,
+    },
+    /// Wave TA: workbook structure protect (block sheet add/rename/delete).
+    ProtectStructure {
+        protected: bool,
+    },
 }
 
 fn default_true() -> bool {
@@ -238,12 +252,35 @@ pub fn apply_op(sheet: &mut EratSheet, op: &SheetOp) {
         SheetOp::SetProtectedRanges { ranges } => {
             sheet.set_protected_ranges(ranges.clone());
         }
+        SheetOp::SetNamedRanges { ranges } => {
+            sheet.set_named_ranges(ranges.clone());
+            recalc(sheet);
+        }
+        SheetOp::SetNamedFunctions { functions } => {
+            sheet.named_functions = functions
+                .iter()
+                .map(|(k, v)| (k.trim().to_uppercase(), v.trim().trim_start_matches('=').to_string()))
+                .filter(|(k, _)| !k.is_empty())
+                .collect();
+            recalc(sheet);
+        }
+        SheetOp::ProtectStructure { protected } => {
+            sheet.structure_protected = *protected;
+        }
     }
 }
 
 /// Returns true if the op mutates cell data and is blocked by sheet or range protect.
 /// Freeze panes / sheet switch / protect toggle / merges / range setup are allowed.
 pub fn blocked_by_protect(sheet: &EratSheet, op: &SheetOp) -> bool {
+    if sheet.structure_protected {
+        if matches!(
+            op,
+            SheetOp::AddSheet { .. } | SheetOp::RenameSheet { .. } | SheetOp::ReorderSheet { .. }
+        ) {
+            return true;
+        }
+    }
     if sheet.is_active_protected() {
         return matches!(
             op,
@@ -453,6 +490,129 @@ mod sync_tests {
     }
 
     #[test]
+    fn protect_structure_blocks_sheet_ops() {
+        let mut s = EratSheet::empty();
+        apply_op(
+            &mut s,
+            &SheetOp::ProtectStructure { protected: true },
+        );
+        assert!(s.structure_protected);
+        assert!(blocked_by_protect(
+            &s,
+            &SheetOp::AddSheet {
+                name: "X".into(),
+            }
+        ));
+        assert!(blocked_by_protect(
+            &s,
+            &SheetOp::RenameSheet {
+                index: 0,
+                name: "Y".into(),
+            }
+        ));
+        assert!(!blocked_by_protect(
+            &s,
+            &SheetOp::SetCell {
+                addr: "A1".into(),
+                value: "ok".into(),
+                formula: String::new(),
+            }
+        ));
+    }
+
+    #[test]
+    fn set_named_ranges_recalcs() {
+        let mut s = EratSheet::empty();
+        apply_op(
+            &mut s,
+            &SheetOp::SetCell {
+                addr: "A1".into(),
+                value: "10".into(),
+                formula: String::new(),
+            },
+        );
+        apply_op(
+            &mut s,
+            &SheetOp::SetCell {
+                addr: "A2".into(),
+                value: "20".into(),
+                formula: String::new(),
+            },
+        );
+        let mut ranges = std::collections::BTreeMap::new();
+        ranges.insert("DATA".into(), "A1:A2".into());
+        apply_op(&mut s, &SheetOp::SetNamedRanges { ranges });
+        apply_op(
+            &mut s,
+            &SheetOp::SetCell {
+                addr: "B1".into(),
+                value: String::new(),
+                formula: "=SUM(DATA)".into(),
+            },
+        );
+        assert_eq!(s.cells["B1"].value, "30");
+    }
+
+    #[test]
+    fn set_named_functions_and_filter_recalcs() {
+        let mut s = EratSheet::empty();
+        apply_op(
+            &mut s,
+            &SheetOp::SetCell {
+                addr: "A1".into(),
+                value: "5".into(),
+                formula: String::new(),
+            },
+        );
+        apply_op(
+            &mut s,
+            &SheetOp::SetCell {
+                addr: "A2".into(),
+                value: "10".into(),
+                formula: String::new(),
+            },
+        );
+        apply_op(
+            &mut s,
+            &SheetOp::SetCell {
+                addr: "B1".into(),
+                value: "TRUE".into(),
+                formula: String::new(),
+            },
+        );
+        apply_op(
+            &mut s,
+            &SheetOp::SetCell {
+                addr: "B2".into(),
+                value: "FALSE".into(),
+                formula: String::new(),
+            },
+        );
+        let mut functions = std::collections::BTreeMap::new();
+        functions.insert("DOUBLE".into(), "ARG1*2".into());
+        apply_op(&mut s, &SheetOp::SetNamedFunctions { functions });
+        apply_op(
+            &mut s,
+            &SheetOp::SetCell {
+                addr: "C1".into(),
+                value: String::new(),
+                formula: "=DOUBLE(A1)".into(),
+            },
+        );
+        apply_op(
+            &mut s,
+            &SheetOp::SetCell {
+                addr: "C2".into(),
+                value: String::new(),
+                formula: "=FILTER(A1:A2,B1:B2)".into(),
+            },
+        );
+        assert_eq!(s.cells["C1"].value, "10");
+        assert_eq!(s.cells["C2"].value, "5");
+        assert!(s.named_functions.contains_key("DOUBLE"));
+    }
+
+    #[test]
     fn set_filter_criteria_and_charts_persist_on_tab() {
         let mut s = EratSheet::empty();
         apply_op(
@@ -468,6 +628,10 @@ mod sync_tests {
                     chart_type: "bar".into(),
                     range: "A1:A3".into(),
                     title: String::new(),
+                    series: vec![],
+                    legend: true,
+                    x_label: String::new(),
+                    y_label: String::new(),
                 }],
             },
         );

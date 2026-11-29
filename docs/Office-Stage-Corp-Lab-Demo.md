@@ -2,7 +2,8 @@
 
 **Targets: Browser ❌ · Solo ❌ (chooser) · Corporate ✅**  
 **Status:** [x] 2026-08-03 — runbook for B-corp v1 shell.  
-**Not:** Hybrid LocalFs↔Drive · local engines on desktop · Pilot field RT-O09 close · TE sign-off for shell alone.
+**Not:** continuous LocalFs↔Drive sync · Pilot field RT-O09 close · TE sign-off for shell alone.  
+**Hybrid v1 (PAPER-09):** File → Save/Open Drive when token+server_url; Class C unbound otherwise (ADR-0031).
 
 ## Purpose
 
@@ -56,6 +57,39 @@ Corporate profile resolves relative `path=` against `server_url`. Absolute `http
 | 5 | Deep link `path=/drive/` lands on Drive | [ ] |
 | 6 | Switch back to Solo profile still works | [ ] |
 
+## 30-minute tender scenario (GT-04) — Wave A depth
+
+Uses shared SSOT (`ui/*` templates / print / save). Seed first when possible:
+
+```powershell
+$env:ERA_OFFICE_BASE = "https://office.staging.example"
+$env:ERA_TOKEN = "<lab jwt>"
+.\scripts\seed-office-demo-tenant.ps1
+```
+
+| Min | Step | Pass? |
+|-----|------|-------|
+| 0–5 | Corporate → HTTPS `server_url` → `/drive/` (no mixed-content) | [ ] |
+| 5–10 | Drive **New → Template: Приказ** (or open seeded) | [ ] |
+| 10–15 | Edit body; autosave / Save; see Recent | [ ] |
+| 15–20 | File → Print / Save as PDF | [ ] |
+| 20–25 | Open Tables template **Смета** or seeded sheet; Replace one cell label | [ ] |
+| 25–30 | Open Pres **Пилот-дек**; present or print; Share link from Drive | [ ] |
+| 26b | Pres co-edit Class A: 2 browsers same deck; presence peers | [x] R01 | `ws_deck_coedit` PASS |
+
+Evidence: dated checklist or `reports/office-demo-seed-*.log` + operator notes. Control **GT-04**.
+
+## HTTPS customer-like URL (GT-02)
+
+| Item | Guidance |
+|------|----------|
+| Termination | TLS at reverse proxy / ingress in front of Workspace |
+| URL | `https://office.<customer-like>/` — Corporate `server_url` without trailing junk |
+| WebView | No mixed http assets on https origin; `/office-assets` same host |
+| Evidence | Corp shell opens `/drive/`; Control **GT-02** |
+
+Seed + HTTPS details also: [Tech-Eval-Gap-List](Office-Tech-Eval-Gap-List.md) GAP-TE-01 / GAP-TE-02.
+
 ## Dependency matrix (honesty)
 
 | Corporate claim | Depends on Platform |
@@ -68,7 +102,7 @@ MDM / managed install: ship config or set `ERA_OFFICE_SERVER_URL` via policy; se
 
 ## Related
 
-- [Office-Stage-S4-Corp-Spec.md](Office-Stage-S4-Corp-Spec.md) (AC scaffold)
+- [Office-Stage-S4-Corp-Spec.md](archive/office-stage/Office-Stage-S4-Corp-Spec.md) (AC scaffold)
 - [Office-Product-Readiness-Matrix.md](Office-Product-Readiness-Matrix.md) § Desktop
 - [Office-Roadmap.md](Office-Roadmap.md) §1.1–1.2
 - [Office-Stage-Solo-Lab-Demo.md](Office-Stage-Solo-Lab-Demo.md) (Solo portable)

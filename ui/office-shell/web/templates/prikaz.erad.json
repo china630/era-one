@@ -1,0 +1,50 @@
+{
+  "format": "erad",
+  "blocks": [
+    {
+      "id": "b1",
+      "block_type": "heading",
+      "heading_level": 1,
+      "align": "center",
+      "inlines": [{ "text": "ПРИКАЗ", "bold": true }]
+    },
+    {
+      "id": "b2",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "«____» ____________ 20__ г.                                    № ____" }]
+    },
+    {
+      "id": "b3",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "О " }, { "text": "[тема приказа]", "italic": true }]
+    },
+    {
+      "id": "b4",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "В целях [обоснование] приказываю:" }]
+    },
+    {
+      "id": "b5",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "1. [поручение 1]." }]
+    },
+    {
+      "id": "b6",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "2. Контроль исполнения возложить на [ФИО]." }]
+    },
+    {
+      "id": "b7",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "Руководитель _________________ / _____________ /" }]
+    }
+  ],
+  "comments": [],
+  "page": { "size": "a4", "orientation": "portrait", "margins_mm": 20 }
+}

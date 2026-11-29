@@ -1,5 +1,7 @@
 #!/usr/bin/env pwsh
-# Summer S3-4 — scale proof wrapper (quick CI vs full 60k sizing host)
+# CD-M-14 — Comms scale proof wrapper (quick CI vs full 60k sizing host)
+# Lab:   pwsh -File scripts/run-comms-scale-60k.ps1
+# Field: pwsh -File scripts/run-comms-scale-60k.ps1 -Full60k  (requires sizing host; see docs/Comms-HA-Notes.md)
 param(
     [int]$Mailboxes = 1000,
     [switch]$Full60k,

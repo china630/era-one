@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"era/services/control-plane/internal/hybrid"
 	"era/services/control-plane/internal/rbac"
 	"era/services/control-plane/internal/store"
 )
@@ -13,6 +14,10 @@ func (s *Server) handleHybridStatus(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if !rbac.CanReadCases(rbac.FromRequest(r)) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	pol := s.Store.GetHybridPolicy()
 	rt := s.Store.GetHybridRuntime()
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -20,12 +25,18 @@ func (s *Server) handleHybridStatus(w http.ResponseWriter, r *http.Request) {
 		"policy":    pol,
 		"runtime":   rt,
 		"egress":    s.Store.ListEgressAudit(50),
+		// CD-C-05: not Portal TI marketplace (see Hybrid-Roadmap-3-4).
+		"ti_outbound": map[string]any{"status": hybrid.TIOutboundStatusStub},
 	})
 }
 
 func (s *Server) handleHybridPolicy(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
+		if !rbac.CanReadCases(rbac.FromRequest(r)) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"policy": s.Store.GetHybridPolicy()})
 	case http.MethodPut:
 		if rbac.FromRequest(r) != rbac.RoleAdmin {

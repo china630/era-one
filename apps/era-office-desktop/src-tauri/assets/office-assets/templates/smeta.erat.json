@@ -1,0 +1,44 @@
+{
+  "format": "erat",
+  "name": "Смета.erat",
+  "rows": 10000,
+  "cols": 621,
+  "active_sheet": 0,
+  "cells": {
+    "A1": { "value": "Статья" },
+    "B1": { "value": "Кол-во" },
+    "C1": { "value": "Цена" },
+    "D1": { "value": "Сумма" },
+    "A2": { "value": "Материалы" },
+    "B2": { "value": "1" },
+    "C2": { "value": "1000" },
+    "D2": { "value": "", "formula": "=B2*C2" },
+    "A3": { "value": "Работы" },
+    "B3": { "value": "1" },
+    "C3": { "value": "2500" },
+    "D3": { "value": "", "formula": "=B3*C3" },
+    "A4": { "value": "Итого" },
+    "D4": { "value": "", "formula": "=D2+D3" }
+  },
+  "sheets": [
+    {
+      "name": "Смета",
+      "cells": {
+        "A1": { "value": "Статья" },
+        "B1": { "value": "Кол-во" },
+        "C1": { "value": "Цена" },
+        "D1": { "value": "Сумма" },
+        "A2": { "value": "Материалы" },
+        "B2": { "value": "1" },
+        "C2": { "value": "1000" },
+        "D2": { "value": "", "formula": "=B2*C2" },
+        "A3": { "value": "Работы" },
+        "B3": { "value": "1" },
+        "C3": { "value": "2500" },
+        "D3": { "value": "", "formula": "=B3*C3" },
+        "A4": { "value": "Итого" },
+        "D4": { "value": "", "formula": "=D2+D3" }
+      }
+    }
+  ]
+}

@@ -67,19 +67,6 @@ func TestChatMessageE2E(t *testing.T) {
 	}
 }
 
-func TestChatRBAC(t *testing.T) {
-	t.Setenv("ERA_CHAT_DEV", "")
-	t.Setenv("ERA_MAIL_DEV", "")
-	t.Setenv("ERA_IDENTITY_JWT_SECRET", "test-secret-32bytes-minimum!!")
-	mux := chatMux()
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/chat/messages?room_id=x", nil)
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusUnauthorized && rec.Code != http.StatusForbidden {
-		t.Fatalf("expected 401/403, got %d", rec.Code)
-	}
-}
-
 func TestChatJWTTenantBinding(t *testing.T) {
 	secret := []byte("test-secret-32bytes-minimum!!")
 	t.Setenv("ERA_CHAT_DEV", "")
@@ -106,5 +93,37 @@ func TestChatJWTTenantBinding(t *testing.T) {
 	}
 	if room.TenantID != "tenant-a" {
 		t.Fatalf("tenant got %q want tenant-a (header spoof must not win)", room.TenantID)
+	}
+}
+
+func TestChatHealthzStubFields(t *testing.T) {
+	mux := chatMux()
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("healthz %d", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["matrix_federation"] != false {
+		t.Fatalf("matrix_federation=%v", body["matrix_federation"])
+	}
+	if body["homeserver"] != "stub" {
+		t.Fatalf("homeserver=%v", body["homeserver"])
+	}
+}
+
+func TestChatRBAC(t *testing.T) {
+	t.Setenv("ERA_CHAT_DEV", "")
+	t.Setenv("ERA_MAIL_DEV", "")
+	t.Setenv("ERA_IDENTITY_JWT_SECRET", "test-secret-32bytes-minimum!!")
+	mux := chatMux()
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/chat/messages?room_id=x", nil)
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized && rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 401/403, got %d", rec.Code)
 	}
 }

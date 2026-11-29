@@ -1,0 +1,78 @@
+# ERA custom Semgrep rules (SQ-1). Offline: semgrep --config .semgrep
+# Policy: fail-on-new Critical/High after reports/security/baseline-2026-08-04.md
+
+rules:
+  - id: era.rbac-trust-dev-env-setdefault
+    message: >-
+      Avoid forcing TrustDev / ERA_RBAC_TRUST=dev outside lab tests.
+      Production uses TrustFromEnv() → proxy|api_key when ERA_PRODUCTION is set.
+    languages: [go]
+    severity: WARNING
+    metadata:
+      era_sec: SEC-005
+      category: security
+    patterns:
+      - pattern-either:
+          - pattern: os.Setenv("ERA_RBAC_TRUST", "dev")
+          - pattern: 'TrustMode("dev")'
+
+  - id: era.http-listen-and-serve-bare
+    message: >-
+      Bare http.ListenAndServe(addr, handler) lacks ReadHeaderTimeout.
+      Use &http.Server{Addr, Handler, ReadHeaderTimeout: 5 * time.Second}.
+    languages: [go]
+    severity: ERROR
+    metadata:
+      era_sec: SEC-002
+      category: security
+      cwe: "CWE-400"
+    pattern: http.ListenAndServe($ADDR, $HANDLER)
+
+  - id: era.log-printf-authorization
+    message: Do not log Authorization / bearer / password material (CWE-532).
+    languages: [go]
+    severity: ERROR
+    metadata:
+      category: security
+    patterns:
+      - pattern: log.Printf($FMT, ...)
+      - metavariable-regex:
+          metavariable: $FMT
+          regex: (?i).*(authorization|bearer |access_token|password).*
+
+  - id: era.exec-command
+    message: Review exec.Command — ensure args are not unsanitized user input (CWE-78).
+    languages: [go]
+    severity: WARNING
+    metadata:
+      category: security
+    pattern: exec.Command($BIN, ...)
+    paths:
+      exclude:
+        - "**/*_test.go"
+
+  - id: era.agent-ureq-get
+    message: Agent/collector ureq::get may imply egress — verify air-gap (no phone-home).
+    languages: [rust]
+    severity: WARNING
+    metadata:
+      era_invariant: air-gap
+    pattern: ureq::get($URL)
+    paths:
+      include:
+        - "crates/era-agent/**"
+        - "crates/era-agent-core/**"
+        - "crates/era-collectors/**"
+
+  - id: era.http-redirect
+    message: >-
+      http.Redirect target must be same-origin / allowlisted (open redirect CWE-601).
+      Prefer fixed paths or validate like login.js safeNext.
+    languages: [go]
+    severity: WARNING
+    metadata:
+      category: security
+    pattern: http.Redirect($W, $R, $LOC, $CODE)
+    paths:
+      exclude:
+        - "**/*_test.go"

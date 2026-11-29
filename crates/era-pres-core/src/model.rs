@@ -2,6 +2,77 @@ use era_office_richtext::{apply_frame_op, FrameKey, FrameOp, TextFrame};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+/// Free-placed canvas object (PAPER-06). Geometry normalized 0–1.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SlideObject {
+    pub id: String,
+    /// text_box | image | shape_rect
+    #[serde(default = "default_object_kind")]
+    pub kind: String,
+    #[serde(default)]
+    pub x: f64,
+    #[serde(default)]
+    pub y: f64,
+    #[serde(default = "default_object_w")]
+    pub w: f64,
+    #[serde(default = "default_object_h")]
+    pub h: f64,
+    #[serde(default)]
+    pub z: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_frame: Option<TextFrame>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke: Option<String>,
+}
+
+fn default_object_kind() -> String {
+    "text_box".into()
+}
+fn default_object_w() -> f64 {
+    0.3
+}
+fn default_object_h() -> f64 {
+    0.15
+}
+
+impl SlideObject {
+    pub fn new_text_box(plain: impl Into<String>) -> Self {
+        Self {
+            id: uuid::Uuid::new_v4().to_string(),
+            kind: "text_box".into(),
+            x: 0.1,
+            y: 0.1,
+            w: 0.4,
+            h: 0.2,
+            z: 0,
+            text_frame: Some(TextFrame::from_plain(plain)),
+            image_url: None,
+            fill: None,
+            stroke: None,
+        }
+    }
+
+    pub fn new_rect() -> Self {
+        Self {
+            id: uuid::Uuid::new_v4().to_string(),
+            kind: "shape_rect".into(),
+            x: 0.2,
+            y: 0.3,
+            w: 0.25,
+            h: 0.2,
+            z: 0,
+            text_frame: None,
+            image_url: None,
+            fill: Some("#90caf9".into()),
+            stroke: Some("#1565c0".into()),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ErapSlide {
     pub id: String,
@@ -23,6 +94,12 @@ pub struct ErapSlide {
     /// Object animation: none | appear (stagger in Present).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub animation: String,
+    /// Skip in slideshow / print when true (Wave PA).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+    /// PAPER-06 free-placed objects (empty = layout frames only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub objects: Vec<SlideObject>,
 }
 
 fn default_layout() -> String {
@@ -42,6 +119,39 @@ impl ErapSlide {
             image_url: None,
             transition: String::new(),
             animation: String::new(),
+            hidden: false,
+            objects: vec![],
+        }
+    }
+
+    /// Wave NX–NC: static Audience Q&A slide (≠ Google live polls).
+    pub fn new_qa() -> Self {
+        let mut s = Self::new_blank();
+        s.layout = "qa".into();
+        s.set_title_plain("Audience Q&A");
+        s.set_body_plain(
+            "Questions / topics (static collect — not live polls):\n1.\n2.\n3.",
+        );
+        s
+    }
+
+    /// Wave NX–NC: stale-link Sheets/chart snapshot marker (≠ live OT embed).
+    pub fn set_embed_snapshot(&mut self, label: impl Into<String>) {
+        let label = label.into();
+        let line = if label.trim().is_empty() {
+            "[ERA embed snapshot — not live Sheets; refresh manually]".to_string()
+        } else {
+            format!("[ERA embed snapshot: {label} — not live Sheets; refresh manually]")
+        };
+        let prev = self.body();
+        let next = if prev.trim().is_empty() {
+            line
+        } else {
+            format!("{prev}\n{line}")
+        };
+        self.set_body_plain(next);
+        if !label.trim().is_empty() {
+            self.image_url = Some(label);
         }
     }
 
@@ -118,6 +228,10 @@ impl<'de> Deserialize<'de> for ErapSlide {
             .and_then(|x| x.as_str())
             .unwrap_or("")
             .to_string();
+        let hidden = obj
+            .get("hidden")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false);
 
         let mut title_frame =
             parse_frame(obj, "title_frame", "title").map_err(serde::de::Error::custom)?;
@@ -152,6 +266,11 @@ impl<'de> Deserialize<'de> for ErapSlide {
             "body_font_pt",
         );
 
+        let objects = obj
+            .get("objects")
+            .and_then(|v| serde_json::from_value::<Vec<SlideObject>>(v.clone()).ok())
+            .unwrap_or_default();
+
         Ok(ErapSlide {
             id: if id.is_empty() {
                 uuid::Uuid::new_v4().to_string()
@@ -167,6 +286,8 @@ impl<'de> Deserialize<'de> for ErapSlide {
             image_url,
             transition,
             animation,
+            hidden,
+            objects,
         })
     }
 }
@@ -253,6 +374,13 @@ pub struct ErapDeck {
     /// Optimistic concurrency for frame-ops (lab).
     #[serde(default)]
     pub version: u64,
+    /// Wave PA: Properties / metadata lite.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub author: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub subject: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub keywords: String,
 }
 
 fn fmt() -> String {
@@ -273,6 +401,9 @@ impl ErapDeck {
             master_title_placeholder: None,
             master_body_placeholder: None,
             version: 0,
+            author: String::new(),
+            subject: String::new(),
+            keywords: String::new(),
         }
     }
 
@@ -338,6 +469,33 @@ mod tests {
         let json = serde_json::to_string(&s).unwrap();
         assert!(json.contains("\"transition\":\"morph\""));
         assert!(json.contains("\"animation\":\"appear\""));
+    }
+
+    #[test]
+    fn hidden_field_roundtrip() {
+        let raw = r#"{"id":"s1","title":"T","body":"B","hidden":true}"#;
+        let s: ErapSlide = serde_json::from_str(raw).unwrap();
+        assert!(s.hidden);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains("\"hidden\":true"));
+        let visible = ErapSlide::new_blank();
+        let vjson = serde_json::to_string(&visible).unwrap();
+        assert!(!vjson.contains("hidden"));
+    }
+
+    #[test]
+    fn wave_nx_qa_and_embed_snapshot() {
+        let qa = ErapSlide::new_qa();
+        assert_eq!(qa.layout, "qa");
+        assert!(qa.title().contains("Q&A"));
+        assert!(qa.body().contains("static collect"));
+        let mut s = ErapSlide::new_blank();
+        s.set_embed_snapshot("drive://chart/abc");
+        assert!(s.body().contains("drive://chart/abc"));
+        assert_eq!(s.image_url.as_deref(), Some("drive://chart/abc"));
+        let json = serde_json::to_string(&qa).unwrap();
+        let back: ErapSlide = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.layout, "qa");
     }
 
     #[test]

@@ -95,6 +95,10 @@ pub fn import_xlsx(data: &[u8]) -> Result<EratSheet> {
 }
 
 /// Export all tabs (or active cells if tabs empty) with formulas as `<f>` + cached `<v>`.
+///
+/// **Charts honesty:** `SheetTab.charts[]` specs are **not** embedded in xlsx (no DrawingML,
+/// no PNG raster). Chart data lives in `.erat` only; exported workbook is cells + formulas.
+/// Re-importing xlsx will not restore ERA chart specs — use native `.erat` for chart persistence.
 pub fn export_xlsx(sheet: &EratSheet) -> Result<Vec<u8>> {
     let mut work = sheet.clone();
     work.normalize_tabs();
@@ -177,6 +181,26 @@ pub fn export_xlsx(sheet: &EratSheet) -> Result<Vec<u8>> {
         zip.finish()?;
     }
     Ok(buf.into_inner())
+}
+
+/// Export workbook cells as macro-enabled package with preserved `vbaProject.bin` shadow.
+///
+/// **Honesty (ADR-0032):** blob is embedded for coexistence/restore only — ERA never executes VBA.
+pub fn export_xlsm(sheet: &EratSheet, vba_project_bin: &[u8]) -> Result<Vec<u8>> {
+    let xlsx = export_xlsx(sheet)?;
+    era_vba_extract::inject_shadow_vba(&xlsx, vba_project_bin)
+        .map_err(|e| anyhow::anyhow!("export_xlsm shadow inject: {e}"))
+}
+
+/// Like [`export_xlsx`], then inject shadow when `vba_project_bin` is `Some`.
+pub fn export_xlsx_maybe_shadow(
+    sheet: &EratSheet,
+    vba_project_bin: Option<&[u8]>,
+) -> Result<Vec<u8>> {
+    match vba_project_bin {
+        Some(bin) if !bin.is_empty() => export_xlsm(sheet, bin),
+        _ => export_xlsx(sheet),
+    }
 }
 
 fn load_shared_strings(archive: &mut ZipArchive<Cursor<&[u8]>>) -> Vec<String> {
@@ -478,5 +502,18 @@ mod convert_tests {
             let data: Vec<u8> = (0..i).map(|b| (b * 13) as u8).collect();
             let _ = import_xlsx(&data);
         }
+    }
+
+    #[test]
+    fn export_xlsm_embeds_shadow_vba() {
+        let mut s = EratSheet::empty();
+        s.set_cell("A1", "1", "");
+        let vba = era_vba_extract::lab_xlsm::build_lab_vba_project(&[("M1", "Sub A()\nEnd Sub\n")])
+            .unwrap();
+        let xlsm = export_xlsm(&s, &vba).unwrap();
+        let mut z = ZipArchive::new(Cursor::new(xlsm.as_slice())).unwrap();
+        assert!(z.by_name("xl/vbaProject.bin").is_ok());
+        let bundle = era_vba_extract::extract_xlsm_bytes(&xlsm, "test://shadow.xlsm").unwrap();
+        assert!(bundle.modules.iter().any(|m| m.name == "M1"));
     }
 }

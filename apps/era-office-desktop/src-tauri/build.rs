@@ -16,6 +16,11 @@ fn main() {
     copy_dir_if_exists(repo_ui.join("office-shell/web"), out.join("office-assets"));
     copy_dir_if_exists(repo_ui.join("drive/web"), out.join("drive-web"));
     copy_dir_if_exists(repo_ui.join("office-ai/web"), out.join("office-ai-web"));
+    // H3: Solo dual-target — Migration Studio SSOT mirror (ADR-0032).
+    copy_dir_if_exists(
+        repo_ui.join("office-migration/web"),
+        out.join("office-migration-web"),
+    );
     println!("cargo:rerun-if-changed=assets/solo-docs-boot.js");
     println!("cargo:rerun-if-changed=assets/solo-docs-skin.css");
     println!("cargo:rerun-if-changed=../../../ui/docs/web");
@@ -23,6 +28,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../../../ui/presentations/web");
     println!("cargo:rerun-if-changed=../../../ui/projects/web");
     println!("cargo:rerun-if-changed=../../../ui/office-shell/web");
+    println!("cargo:rerun-if-changed=../../../ui/office-migration/web");
     println!("cargo:rerun-if-changed=../../../ui/shared-tokens");
     tauri_build::build();
 }

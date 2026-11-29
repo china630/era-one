@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -214,7 +215,7 @@ func parseJWT(tokStr string, secret []byte) (Principal, error) {
 			return nil, errAuth("alg")
 		}
 		return secret, nil
-	}, jwt.WithValidMethods([]string{"HS256"}))
+	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
 	if err != nil || !tok.Valid {
 		return Principal{}, errAuth("invalid jwt")
 	}
@@ -282,12 +283,13 @@ func headerOr(r *http.Request, k, def string) string {
 	return def
 }
 
-// MintDevJWT — test helper HS256 token.
+// MintDevJWT — test helper HS256 token (always includes exp).
 func MintDevJWT(secret []byte, tenantID, sub, role string) (string, error) {
 	claims := jwt.MapClaims{
 		"tenant_id": tenantID,
 		"sub":       sub,
 		"roles":     []string{role},
+		"exp":       time.Now().Add(time.Hour).Unix(),
 	}
 	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return t.SignedString(secret)

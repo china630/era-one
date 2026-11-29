@@ -85,9 +85,10 @@ func FromModules(mods []Module) *Gate {
 }
 
 // Allow возвращает true, если модуль активирован.
+// nil receiver: fail-open only outside StrictMode (lab); deny in production (SEC-017).
 func (g *Gate) Allow(mod Module) bool {
 	if g == nil {
-		return true
+		return !StrictMode()
 	}
 	if g.enabled[mod] {
 		return true

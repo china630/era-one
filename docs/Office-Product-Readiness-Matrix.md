@@ -1,11 +1,12 @@
 # ERA Office — Product Readiness Matrix (один экран)
 
-**Дата:** 3 августа 2026 г.  
+**Дата:** 13 августа 2026 г.  
 **Канон:** [`ERA-Product-Acceptance-Standard.md`](products/ERA-Product-Acceptance-Standard.md) **v1.3** §3.4  
 **Назначение:** ответ на «матрица готовности / можно ли показывать / продавать».  
-**Не путать с** [`Office-Implementation-Matrix.md`](Office-Implementation-Matrix.md) (= только Scaffold BE / AC).
+**Не путать с** [`Office-Implementation-Matrix.md`](Office-Implementation-Matrix.md) (= только Scaffold BE / AC).  
+**Направление сценариев (не readiness):** [`Office-Scenario-Depth-Control.md`](Office-Scenario-Depth-Control.md).
 
-**Источники слоёв:** Sprint-Index · Implementation-Matrix · Tech-Eval-* · Pilot-Readiness / Gap · `editions-office.yaml` / `editions-shared.yaml` · [`Office-UI-Menu-Map.md`](Office-UI-Menu-Map.md) · [`Office-Roadmap.md`](Office-Roadmap.md) §0–§3 · Solo specs (Docs-FullUI / Pres / Projects / SKU-Distro)
+**Источники слоёв:** Sprint-Index · Implementation-Matrix · Tech-Eval-* · Pilot-Readiness / Gap · `editions-office.yaml` / `editions-shared.yaml` · [`Office-UI-Menu-Map.md`](Office-UI-Menu-Map.md) · [`Office-Roadmap.md`](Office-Roadmap.md) §0–§3 · Solo specs · Scenario-Depth-Control
 
 **Легенда:** ✅ · 🟡 · ❌/`[ ]` · ⏸ external · `n/a`  
 **Rollup строки** = worst(Gate, BE, UI, Demo/TE, Pilot lab, Pilot field) — не worst только BE.  
@@ -18,14 +19,14 @@
 | Издание | Gate | Scaffold BE | UI | Demo / Tech Eval | Pilot lab | Pilot field | Edition | Sell / show |
 |---------|------|-------------|----|------------------|-----------|-------------|---------|-------------|
 | **ERA Drive** | ✅ | ✅ | ✅ + W2 search + LATER preview + **ERA+ lock** + e2e | 🟡 TE-D* UI ready; живая подпись технаря открыта | ✅ RT lab | [ ] RT-O09 | `mvp` | файловый Drive **с оговорками TE sign-off** |
-| **ERA Documents** | ✅ | ✅ PutVersion + snapshot reopen lab (RT-O09 field open) | ✅ A–B+F+W2+LATER+**ERA+** thicker ODT + suggesting UX + **submenus** + e2e | 🟡 TE-DOC* UI ready; живая подпись технаря открыта | ✅ Docs RT lab | [ ] RT-O09 | `mvp` | текст **не Word**, но толще lite; TE sign-off открыт |
-| **ERA Tables** | ✅ | ✅ PutVersion flush/reopen lab (T4 co-edit lite; field open) | ✅ A+C+F+W2+LATER+**ERA+** thicker ODS + what-if preview + **submenus** + e2e | 🟡 TE-T* UI ready; живая подпись технаря открыта | 🟡 | [ ] | `mvp` | **не** Excel, но толще lite; TE sign-off открыт |
-| **ERA Presentations** | ✅ | ✅ PutVersion put_deck/reopen lab (field open) | ✅ A+D+F+W2+LATER+**ERA+** thicker ODP (notes/cols) + e2e | 🟡 TE-P UI ready; живая подпись открыта | 🟡 | [ ] | `mvp` | thin deck **не PowerPoint**; TE sign-off открыт |
-| **ERA Projects** | ✅ | 🟡 (PR4) | ✅ E+F+W2+**LATER**: swimlanes + e2e + `.eraj` New/Open | 🟡 TE-PR + TE-PR05 `.eraj`; живая подпись открыта | 🟡 | [ ] | `mvp` | `.eraj` Drive board; не MS Project / Gantt |
+| **ERA Documents** | ✅ | ✅ PutVersion + snapshot reopen lab (RT-O09 field open) | ✅ A–B+F+W2+LATER+**ERA+** + **NX–NC** extras (mentions/pageless/chips/PDF) + DP-D + e2e | 🟡 TE-DOC* UI ready; живая подпись технаря открыта | ✅ Docs RT lab | [ ] RT-O09 | `mvp` | текст **не Word**, но толще lite; TE sign-off открыт |
+| **ERA Tables** | ✅ | ✅ PutVersion flush/reopen lab (T4 co-edit lite; field open) | ✅ A+C+F+W2+LATER+**ERA+** + **TA–TF** + **NX–NC** (named fn/FILTER scalar/pivot lite/Drive) + DP-T + e2e | 🟡 TE-T* UI ready; живая подпись технаря открыта | 🟡 | [ ] | `mvp` | **не** Excel twin; ladder+extras deep; TE sign-off открыт |
+| **ERA Presentations** | ✅ | ✅ PutVersion put_deck/reopen lab (field open) | ✅ A+D+F+W2+LATER+**ERA+** + **PA–PF** + **NX–NC** (Q&A/embed/notes co-edit) + DP-P + e2e | 🟡 TE-P UI ready; живая подпись открыта | 🟡 | [ ] | `mvp` | thin deck **не** PowerPoint twin; ladder+extras deep; TE sign-off открыт |
+| **ERA Projects** | ✅ | ✅ AC-PR4 fail-closed lab (field open) | ✅ E+F+W2+**LATER**: swimlanes + e2e + `.eraj` New/Open | 🟡 TE-PR + TE-PR05 `.eraj`; живая подпись открыта | 🟡 | [ ] | `mvp` | `.eraj` Drive board; не MS Project / Gantt |
 | **ERA Office AI** | ✅ | ✅ stub | ✅ summarize + rewrite + Docs handoff + e2e | 🟡 TE-AI UI ready; живая подпись открыта | 🟡 stub/API | [ ] | `mvp` | air-gap stub; не cloud LLM |
-| **Bundle office-mvp** | ✅ | 🟡 | 🟡 | 🟡 | ✅ lab | [ ] | — | пилот с оговорками |
-| **Bundle office-suite** | ✅ | 🟡 | 🟡 | 🟡 Tables UI ready; TE sign-off open | 🟡 | [ ] | — | **не** full Office дистру без TE |
-| **Product `era-office`** | ✅ | mixed | 🟡 | ❌ | lab ✅ | [ ] | `mvp` not `ga` | honesty: mvp |
+| **Bundle office-mvp** | ✅ | ✅ Drive+Docs lab | ✅ | 🟡 TE unsigned | ✅ lab | [ ] | — | пилот с оговорками |
+| **Bundle office-suite** | ✅ | ✅ lab (все издания) | ✅ Platform SPA | 🟡 TE-T/TE-* unsigned | 🟡 | [ ] | — | **не** full Office дистру без TE |
+| **Product `era-office`** | ✅ | ✅ lab | ✅ Platform | ❌ TE live / «как Office» | lab ✅ | [ ] | `mvp` not `ga` | honesty: mvp |
 
 ---
 
@@ -50,16 +51,18 @@
 
 | SKU / mode | Code scaffold | UI (shared SPA via bridge) | Demo / TE Solo | Pilot Solo | Sell / show Solo |
 |------------|---------------|----------------------------|----------------|------------|------------------|
-| **docs** | ✅ S3 + FullUI | ✅ `ui/docs` | 🟡 [Lab-Demo](Office-Stage-Solo-Lab-Demo.md) checklist; TE-DOC honesty | [ ] | lab / PR demo; **не** Store listing |
-| **tables** | ✅ S5 B2 | ✅ `ui/tables` | 🟡 Lab-Demo + TE-T | [ ] | lab |
-| **presentations** | ✅ B4 | ✅ `ui/presentations` | 🟡 Lab-Demo + TE-P | [ ] | lab |
-| **projects** | ✅ B4 | ✅ `ui/projects` | 🟡 Lab-Demo + TE-PR | [ ] | lab |
-| **suite** | ✅ hub | ✅ product cards | 🟡 portable pack `dist/office-solo-lab/` | [ ] | lab portable exe+assets |
+| **docs** | ✅ S3 + FullUI | ✅ `ui/docs` | 🟡 Lab-Demo 1–15 headless; TE-DOC live unsigned | [ ] | Windows **preview year** · NSIS first · **не** Store/EV |
+| **tables** | ✅ S5 B2 | ✅ `ui/tables` | 🟡 Lab-Demo 1–15 headless; TE-T live unsigned | [ ] | Windows **preview year** · NSIS first · **не** Store/EV |
+| **presentations** | ✅ B4 | ✅ `ui/presentations` | 🟡 Lab-Demo + TE-P | [ ] | later SKU (after Docs/Tables) |
+| **projects** | ✅ B4 | ✅ `ui/projects` | 🟡 Lab-Demo + TE-PR | [ ] | later SKU (after Docs/Tables) |
+| **suite** | ✅ hub | ✅ product cards | 🟡 portable pack `dist/office-solo-lab/` | [ ] | lab portable; public suite later |
 | **Corporate shell** | ✅ S4 | = Platform UI in WebView | 🟡 [Corp-Lab-Demo](Office-Stage-Corp-Lab-Demo.md); TE = Platform | [ ] | shell demo; depends on tenant |
 
-**Evidence:** `cargo test -p era-office-desktop --lib` — 35 PASS; cores PASS; headless `scripts/smoke-office-solo-lab.ps1` → `reports/office-solo-lab-smoke-*.log`; pack `scripts/pack-office-solo-lab.ps1` → `dist/office-solo-lab/` (+ zip). Specs: [Solo-Docs-FullUI](Office-Stage-Solo-Docs-FullUI.md) · [Solo-Pres](Office-Stage-Solo-Pres-Spec.md) · [Solo-Projects](Office-Stage-Solo-Projects-Spec.md) · [SKU-Distro](Office-Stage-Solo-SKU-Distro.md) · [Lab-Demo](Office-Stage-Solo-Lab-Demo.md) · [Corp-Lab-Demo](Office-Stage-Corp-Lab-Demo.md). Build SKU: `scripts/build-office-sku.ps1`.
+**Evidence:** `cargo test -p era-office-desktop --lib` (incl. `lab_demo_*`); `scripts/run-office-solo-lab-demo.ps1` → `reports/office-solo-lab-demo-*.log`; `scripts/smoke-office-solo-lab.ps1`; pack `scripts/pack-office-solo-lab.ps1`. Public Solo: **preview year** (no size caps; lab seed **test-only**); NSIS Docs/Tables first; Win10 **1809+** (`windows/hooks.nsh`); WebView2 bootstrapper; EV when cert purchased. macOS/Linux = next stage. Scenario depth: [Control](Office-Scenario-Depth-Control.md) **Plan A** in-scope open=0 (Tables 7 · Pres 8 walls closed OOS). Specs: [SKU-Distro](Office-Stage-Solo-SKU-Distro.md) · [Lab-Demo](Office-Stage-Solo-Lab-Demo.md) · [Corp-Lab-Demo](Office-Stage-Corp-Lab-Demo.md). Build SKU: `scripts/build-office-sku.ps1`; NSIS smoke: `scripts/smoke-office-sku-nsis.ps1`.
 
-**Protocol / argv:** `era-office://open?path=/…` + file path → product; single-instance handoff ✅ scaffold. Branded Store icons / Partner Center / EV — ops `[ ]` in SKU-Distro checklist.
+**Protocol / argv:** `era-office://open?path=/…` + file path → product; single-instance handoff ✅ scaffold. License hub: preview year + ERA1 paste; EV slots documented; Partner Center / live Authenticode — ops `[ ]` (SS-05; cert purchase).
+
+**TE residuals (GT-03 honesty):** Demo/TE columns remain 🟡 until живая подпись технаря; UI/runbook path ready (Corp 30-min + seed). Gov corpus SD-05 ✅ 2026-08-06 — `testdata/gov/` (docx×3 · xlsx×3 · pptx×2) · `scripts/run-gov-corpus.ps1` · `gov_corpus` tests PASS; **не** снимает TE sign-off / `ga`.
 
 ---
 
@@ -83,14 +86,15 @@
 
 | Вопрос | Ответ |
 |--------|-------|
-| Backend/gates (Platform) | В основном да (с 🟡 residual) |
+| Backend/gates (Platform) | **Да (lab)** — AC Scaffold ✅; field RT-O09 / TE open |
 | UI линейки Platform | Drive/Docs/Tables/Pres/Projects/Office AI ✅ (Collab A–G + W2 + LATER + **ERA+** live; Never remain slots) |
 | Кодить / демо **lab** Platform + Solo 4 SKU | **Да** — pack [`Office-Stage-Solo-Lab-Demo.md`](Office-Stage-Solo-Lab-Demo.md) (`dist/office-solo-lab/`) |
-| Solo = четыре Store-продукта из одного exe | **Да в коде**; NSIS overlays; listing/EV — [`SKU-Distro`](Office-Stage-Solo-SKU-Distro.md) `[ ]` |
+| Solo = четыре Store-продукта из одного exe | **Да в коде**; public first = Docs+Tables NSIS (Win10 1809+); Pres/Projects later; listing/EV — [`SKU-Distro`](Office-Stage-Solo-SKU-Distro.md) `[ ]` |
 | Corporate desktop | **Shell готов** — [`Corp-Lab-Demo`](Office-Stage-Corp-Lab-Demo.md); содержимое/TE = Platform A |
-| Показ как Office (Tech Eval) | **Нет** — TE-T/TE-D/TE-DOC sign-off ещё живой; gov xlsx corpus open |
+| Показ как Office (Tech Eval) | **Нет** — TE-T/TE-D/TE-DOC sign-off ещё живой; gov corpus CI green (PAPER-08 ✅) |
 | Pilot-ready / `ga` | **Нет** (RT-O09); Solo Store publish тоже `[ ]` |
 | Mail / Office AI в Solo Store | **Нет** (намеренно out of scope) |
+| Следующее направление (глубина сценариев) | **Plan A** walls closed OOS (Tables 7 · Pres 8; in-scope open=0). Next: human TE / RT-O09 / EV cert / macOS+Linux Solo; A/B/C → [archive](archive/office-stage/README.md) |
 
 ---
 
@@ -100,4 +104,5 @@
 2. Меняется UI / TE → Tech-Eval-* **и** колонки UI / Demo здесь.  
 3. Field → Pilot field + editions.  
 4. Меняется Solo / SKU / Corporate shell → этот файл § Desktop **и** Lab-Demo / Corp-Lab-Demo / SKU-Distro / Roadmap §0.  
-5. Запрещено отвечать на «готовность Office» только Implementation-Matrix или только Roadmap без этой матрицы.
+5. Сдвиг глубины сценариев / dual-target трекинга → [`Office-Scenario-Depth-Control.md`](Office-Scenario-Depth-Control.md) §4 (не подменять эту Matrix).  
+6. Запрещено отвечать на «готовность Office» только Implementation-Matrix или только Roadmap без этой матрицы.

@@ -1,7 +1,7 @@
 # ERA Office — MVP Program Specification
 
-**Версия:** 2.1  
-**Дата:** 30 июля 2026 г.  
+**Версия:** 2.2  
+**Дата:** 13 августа 2026 г.  
 **Статус:** Active — Product Readiness **🟡/❌** (см. [`Office-Product-Readiness-Matrix.md`](Office-Product-Readiness-Matrix.md)); TE/UI open; gates `gate[x]`; RT-O09 open · канон v1.3
 **PRD:** [`PRD-Office-MVP.md`](products/PRD-Office-MVP.md)  
 **Приёмка:** [`Office-Acceptance-System.md`](products/Office-Acceptance-System.md)  
@@ -28,12 +28,12 @@
 | Волна | Фокус | PRD | Gate | AC Scaffold (Matrix) | Pilot-ready |
 |-------|-------|-----|------|----------------------|-------------|
 | **O-0** | Acceptance + proto SSOT | — | [x] | — | [ ] |
-| **O-1** | ERA Drive runnable | AC-O3 | [x] | 🟡 header-trust | [ ] |
-| **O-2** | Workspace + identity-api | AC-O4 | [x] | 🟡 soft auth | [ ] |
-| **O-3** | Documents `.erad` + editor | AC-O3/O4 | [x] | 🟡 | [ ] |
+| **O-1** | ERA Drive runnable | AC-O3 | [x] | ✅ lab (JWT-only; spoof 401) | [ ] |
+| **O-2** | Workspace + identity-api | AC-O4 | [x] | ✅ lab (`validate_exp`; tenant bind) | [ ] |
+| **O-3** | Documents `.erad` + editor | AC-O3/O4 | [x] | ✅ lab | [ ] |
 | **O-4** | OpLog + insert OT lite (не full CRDT) | AC-O1 | [x] | ✅ char-safe + WS OT lite | [ ] |
 | **O-5** | docx golden + SBOM | AC-O2, AC-O5 | [x] | ✅ | [ ] |
-| **O-GA** | Pilot honesty | AC-O1…O8 | [x] | mixed ✅/🟡 | [ ] RT-O09 |
+| **O-GA** | Pilot honesty | AC-O1…O8 | [x] | ✅ lab; Readiness 🟡/❌ | [ ] RT-O09 |
 
 Post-MVP O-T / O-P / O-PR / O-AI: **Scaffold gates `[x]`**, Pilot-ready open, editions `mvp` — не «roadmap only» ([`Office-Sprint-Index.md`](Office-Sprint-Index.md) §2).
 

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>ERA Migration Studio</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a222d;
+      --line: #2c3848;
+      --text: #e8eef4;
+      --muted: #8b9bb0;
+      --accent: #3d8bfd;
+      --warn: #c9a227;
+      --ok: #3ecf8e;
+      --font: "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; font-family: var(--font);
+      background: radial-gradient(1200px 600px at 10% -10%, #1a2a40 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+    header {
+      padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--line);
+      display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; letter-spacing: .02em; font-size: 1.15rem; }
+    .mod { color: var(--muted); font-size: .95rem; }
+    .honesty {
+      margin-left: auto; font-size: .8rem; color: var(--warn);
+      border: 1px solid var(--warn); padding: .2rem .55rem; border-radius: 4px;
+    }
+    main {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+      padding: 1.25rem 1.5rem 2rem; max-width: 1200px; margin: 0 auto;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    section {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+      padding: 1rem 1.1rem;
+    }
+    h2 { margin: 0 0 .75rem; font-size: 1rem; font-weight: 650; }
+    p.help { margin: 0 0 .75rem; color: var(--muted); font-size: .85rem; line-height: 1.4; }
+    label { display: block; font-size: .8rem; color: var(--muted); margin: .5rem 0 .25rem; }
+    input[type="text"], textarea, select {
+      width: 100%; background: #0d1218; color: var(--text);
+      border: 1px solid var(--line); border-radius: 6px; padding: .5rem .65rem;
+      font: inherit;
+    }
+    textarea { min-height: 10rem; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+    .row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; }
+    button {
+      background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+      padding: .45rem .9rem; font-weight: 600; cursor: pointer;
+    }
+    button.secondary { background: transparent; border: 1px solid var(--line); color: var(--text); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    #out {
+      white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace;
+      font-size: .8rem; line-height: 1.4; max-height: 28rem; overflow: auto;
+      background: #0d1218; border: 1px solid var(--line); border-radius: 6px;
+      padding: .75rem; min-height: 8rem;
+    }
+    #status { font-size: .85rem; color: var(--muted); margin-top: .5rem; }
+    #status.ok { color: var(--ok); }
+    #status.err { color: #f07178; }
+    .cli {
+      font-family: ui-monospace, Consolas, monospace; font-size: .8rem;
+      background: #0d1218; border-radius: 6px; padding: .65rem .75rem;
+      border: 1px solid var(--line); color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">ERA Office</span>
+    <span class="mod">Migration Studio</span>
+    <span class="honesty">No VBA runtime — migrate only</span>
+  </header>
+  <main>
+    <section>
+      <h2>Job</h2>
+      <p class="help">
+        Corporate path posts to <code>POST /api/v1/migrate/vba</code>.
+        Solo parity: CLI <code>era-vba-migrate migrate-xlsm</code> writes the same
+        <code>studio-report.json</code>.
+      </p>
+      <label for="api">API base URL</label>
+      <input id="api" type="text" value="http://127.0.0.1:8155" autocomplete="off"/>
+      <label for="token">Bearer token</label>
+      <input id="token" type="text" value="test-token" autocomplete="off"/>
+      <label for="filename">Filename</label>
+      <input id="filename" type="text" value="demo.bas"/>
+      <label for="source">Source (.bas text or paste studio-report JSON)</label>
+      <textarea id="source" placeholder="Public Sub Hello()&#10;End Sub"></textarea>
+      <label for="frm">Optional FormIR .frm text</label>
+      <textarea id="frm" placeholder="Begin Form frmExport&#10;  Caption = &quot;Export&quot;&#10;  Control CommandButton cmdOk Caption=&quot;OK&quot;&#10;End"></textarea>
+      <div class="row">
+        <button type="button" id="btnMigrate">Migrate</button>
+        <button type="button" id="btnLoadReport" class="secondary">Parse studio-report</button>
+      </div>
+      <p id="status" role="status"></p>
+      <p class="help" style="margin-top:1rem">Solo CLI parity</p>
+      <div class="cli">era-vba-migrate migrate-xlsm book.xlsm -o out --forms-dir testdata/vba/corpus<br/>
+era-vba-migrate form-ir testdata/vba/corpus/frmExport.frm<br/>
+era-vba-migrate restore-shadow book.xlsx shadow_vba_blob.b64 -o book.xlsm</div>
+    </section>
+    <section>
+      <h2>Result</h2>
+      <p class="help">Coverage, modules, FormIR, shadow flag — never claims VBA execute.</p>
+      <div id="out"></div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

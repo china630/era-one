@@ -187,6 +187,8 @@
               <button type="button" id="newDeckBtn" role="menuitem" data-icon="navPres">Presentation</button>
               <button type="button" id="newProjectBtn" role="menuitem" data-icon="navProjects">Project</button>
               <button type="button" id="newFolderMenuBtn" role="menuitem" data-icon="folder">Folder</button>
+              <div class="era-menu-sep" role="separator" style="height:1px;margin:.35rem 0;background:var(--era-line)"></div>
+              <div id="newTemplateList" class="era-drive-template-list" role="group" aria-label="Templates"></div>
             </div>
           </div>
           <input type="text" id="newFolderName" class="era-input" placeholder="Folder name" aria-label="New folder name"/>
@@ -235,6 +237,11 @@
 
       <div class="era-drive-main" id="driveMain">
         <div class="era-drive-browser-col">
+        <section id="recentPanel" class="era-section" style="margin:0 0 .75rem;padding:.65rem .75rem">
+          <h2 style="margin:0 0 .4rem;font-size:.95rem">Recent</h2>
+          <ul id="recentList" class="era-file-list" style="list-style:none;padding:0;margin:0"></ul>
+        </section>
+
         <section id="browser" class="era-section" style="border:none;padding:0;margin:0;box-shadow:none">
           <nav id="breadcrumb" aria-label="Folder path"></nav>
           <ul id="files" class="era-file-list era-drive-view-list"></ul>
@@ -291,6 +298,7 @@
     </div>
   </div>
 
+  <script src="/office-assets/era-scenario-depth.js"></script>
   <script src="/office-assets/icons.js"></script>
   <script src="/office-assets/era-chrome.js"></script>
   <script src="/office-assets/shell.js"></script>

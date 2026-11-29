@@ -84,11 +84,7 @@ func (s *Server) handleShellConfig(w http.ResponseWriter, r *http.Request) {
 		{"resolve", licensegate.ModuleResolve},
 	}
 	for _, p := range pairs {
-		if s.Gate == nil {
-			mods[p.key] = true
-		} else {
-			mods[p.key] = s.Gate.Allow(p.mod)
-		}
+		mods[p.key] = s.Gate.Allow(p.mod) // nil Gate: deny in StrictMode (SEC-017)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"role":    string(role),
@@ -146,15 +142,16 @@ func (s *Server) handleEditionProxy(w http.ResponseWriter, r *http.Request) {
 		req.URL.Path = targetPath
 		req.URL.RawPath = targetPath
 		req.Host = u.Host
-		// Forward trust for lab backends that may grow AuthZ later.
-		if r.Header.Get("X-ERA-Trusted-Proxy") != "" {
-			req.Header.Set("X-ERA-Trusted-Proxy", r.Header.Get("X-ERA-Trusted-Proxy"))
-		}
-		if a := r.Header.Get("X-ERA-Actor"); a != "" {
-			req.Header.Set("X-ERA-Actor", a)
-		}
+		// SEC-020: strip client trust headers; re-assert only BFF-resolved principal.
+		req.Header.Del("X-ERA-Trusted-Proxy")
+		req.Header.Del("X-ERA-Role")
+		req.Header.Del("X-ERA-Actor")
+		req.Header.Set("X-ERA-Trusted-Proxy", "1")
 		if role != "" {
 			req.Header.Set("X-ERA-Role", string(role))
+		}
+		if a := rbac.Actor(r); a != "" && a != "anonymous" {
+			req.Header.Set("X-ERA-Actor", a)
 		}
 	}
 	proxy.ServeHTTP(w, r)

@@ -1,17 +1,42 @@
-/* Dedicated ERA account page — Google-like steps, ERA brand tokens (air-gap, no CDN). */
+/* Dedicated ERA account page — Google-like steps, ERA brand tokens (air-gap, no CDN).
+ * Theme Matrix: --era-* canon; --login-* aliases; product tint via data-product. */
 :root {
-  --login-ink: #202124;
-  --login-muted: #5f6368;
-  --login-line: #dadce0;
+  --era-ink: #202124;
+  --era-muted: #5f6368;
+  --era-line: #dadce0;
+  --era-bg: #f0f4f8;
+  --era-surface: #ffffff;
+  --era-accent: #0b5fff;
+  --era-accent-soft: #dbe8ff;
+  --era-err: #c5221f;
+  --era-font: "Segoe UI", "Candara", "Gill Sans", system-ui, sans-serif;
+  --era-radius: 12px;
+
+  --login-ink: var(--era-ink);
+  --login-muted: var(--era-muted);
+  --login-line: var(--era-line);
   --login-bg0: #f0f4f8;
   --login-bg1: #e2eaf2;
-  --login-card: #ffffff;
-  --login-accent: #0b5fff;
+  --login-card: var(--era-surface);
+  --login-accent: var(--era-accent);
   --login-accent-ink: #ffffff;
-  --login-err: #c5221f;
-  --login-radius: 12px;
-  --login-font: "Segoe UI", "Candara", "Gill Sans", system-ui, sans-serif;
+  --login-err: var(--era-err);
+  --login-radius: var(--era-radius);
+  --login-font: var(--era-font);
   --login-display: "Segoe UI Semibold", "Segoe UI", Candara, system-ui, sans-serif;
+}
+
+body.era-login[data-product="office"] {
+  --era-accent: #0b5fff;
+  --era-accent-soft: #dbe8ff;
+}
+body.era-login[data-product="comms"] {
+  --era-accent: #188038;
+  --era-accent-soft: #e6f4ea;
+}
+body.era-login[data-product="control"] {
+  --era-accent: #58a6ff;
+  --era-accent-soft: #388bfd33;
 }
 
 * { box-sizing: border-box; }
@@ -22,7 +47,7 @@ body.era-login {
   font-family: var(--login-font);
   color: var(--login-ink);
   background:
-    radial-gradient(1200px 600px at 10% -10%, #d7e6ff 0%, transparent 55%),
+    radial-gradient(1200px 600px at 10% -10%, var(--era-accent-soft) 0%, transparent 55%),
     radial-gradient(900px 500px at 100% 0%, #e8f0f7 0%, transparent 50%),
     linear-gradient(165deg, var(--login-bg0), var(--login-bg1));
   display: flex;
@@ -118,7 +143,7 @@ body.era-login {
 
 .era-login-field input:focus {
   border-color: var(--login-accent);
-  box-shadow: 0 0 0 3px rgba(11, 95, 255, 0.18);
+  box-shadow: 0 0 0 3px var(--era-accent-soft);
 }
 
 .era-login-primary {

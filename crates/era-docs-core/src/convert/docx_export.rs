@@ -5,7 +5,7 @@ use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
 use crate::canonical::block_text;
-use crate::model::{BlockType, EradDocument, ListType, TextAlign};
+use crate::model::{Block, BlockType, EradDocument, ListType, TextAlign};
 
 const W_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -18,6 +18,83 @@ fn align_val(a: TextAlign) -> &'static str {
     }
 }
 
+fn xml_escape_text(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+fn table_cells(block: &Block) -> Vec<Vec<String>> {
+    if let Some(ref cells) = block.table_cells {
+        if !cells.is_empty() {
+            return cells.clone();
+        }
+    }
+    block_text(block)
+        .lines()
+        .filter(|l| !l.is_empty())
+        .map(|l| l.split('\t').map(|c| c.to_string()).collect())
+        .collect()
+}
+
+fn export_table_xml(block: &Block) -> String {
+    let rows = table_cells(block);
+    if rows.is_empty() {
+        return String::new();
+    }
+    let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1).max(1);
+    let header = block
+        .table_cells
+        .as_ref()
+        .map(|c| !c.is_empty())
+        .unwrap_or(false)
+        && block.style_name.as_deref() == Some("table_header");
+    // Also honor bookmark_name == "header" lite flag from UI table_header_row via style
+    let _ = header;
+    let has_header = block.bookmark_name.as_deref() == Some("header_row")
+        || block.style_name.as_deref() == Some("table_header");
+    let mut out = String::from(r#"<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>"#);
+    out.push_str(
+        r#"<w:top w:val="single" w:sz="4" w:space="0" w:color="auto"/>
+<w:left w:val="single" w:sz="4" w:space="0" w:color="auto"/>
+<w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/>
+<w:right w:val="single" w:sz="4" w:space="0" w:color="auto"/>
+<w:insideH w:val="single" w:sz="4" w:space="0" w:color="auto"/>
+<w:insideV w:val="single" w:sz="4" w:space="0" w:color="auto"/>
+</w:tblBorders></w:tblPr>"#,
+    );
+    out.push_str(&format!(
+        r#"<w:tblGrid>{grid}</w:tblGrid>"#,
+        grid = (0..cols)
+            .map(|_| r#"<w:gridCol w:w="2400"/>"#)
+            .collect::<String>()
+    ));
+    for (ri, row) in rows.iter().enumerate() {
+        out.push_str("<w:tr>");
+        for c in 0..cols {
+            let text = row.get(c).map(|s| s.as_str()).unwrap_or("");
+            let bold = has_header && ri == 0;
+            let run = if bold {
+                format!(
+                    r#"<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">{}</w:t></w:r>"#,
+                    xml_escape_text(text)
+                )
+            } else {
+                format!(
+                    r#"<w:r><w:t xml:space="preserve">{}</w:t></w:r>"#,
+                    xml_escape_text(text)
+                )
+            };
+            out.push_str(&format!(
+                r#"<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/></w:tcPr><w:p>{run}</w:p></w:tc>"#
+            ));
+        }
+        out.push_str("</w:tr>");
+    }
+    out.push_str("</w:tbl>");
+    out
+}
+
 pub fn export_docx(doc: &EradDocument) -> Result<Vec<u8>> {
     let margin_twips = (doc.page.margins_mm as i64) * 56; // ~mm to twips lite
     let mut body = String::new();
@@ -26,6 +103,23 @@ pub fn export_docx(doc: &EradDocument) -> Result<Vec<u8>> {
     for block in &doc.blocks {
         if block.block_type == BlockType::PageBreak {
             body.push_str(r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#);
+            continue;
+        }
+        if block.block_type == BlockType::SectionBreak {
+            body.push_str(
+                r#"<w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr><w:r><w:t>— Section break —</w:t></w:r></w:p>"#,
+            );
+            body.push_str(r#"<w:p><w:r><w:br w:type="page"/></w:r></w:p>"#);
+            continue;
+        }
+        if block.block_type == BlockType::ColumnBreak {
+            body.push_str(
+                r#"<w:p><w:r><w:br w:type="column"/></w:r></w:p>"#,
+            );
+            continue;
+        }
+        if block.block_type == BlockType::Table {
+            body.push_str(&export_table_xml(block));
             continue;
         }
         let mut p_pr = String::new();
@@ -47,6 +141,14 @@ pub fn export_docx(doc: &EradDocument) -> Result<Vec<u8>> {
                 p_pr.push_str(&format!(
                     r#"<w:numPr><w:ilvl w:val="{ilvl}"/><w:numId w:val="{num_id}"/></w:numPr>"#
                 ));
+            }
+            BlockType::Footnote | BlockType::Endnote => {
+                let style = if block.block_type == BlockType::Endnote {
+                    "EndnoteText"
+                } else {
+                    "FootnoteText"
+                };
+                p_pr.push_str(&format!(r#"<w:pStyle w:val="{style}"/>"#));
             }
             BlockType::Paragraph => {
                 if let Some(ref style) = block.style_name {
@@ -159,7 +261,20 @@ pub fn export_docx(doc: &EradDocument) -> Result<Vec<u8>> {
                     body.push_str("</w:rPr>");
                 }
                 let escaped = span.text.replace('&', "&amp;").replace('<', "&lt;");
-                body.push_str(&format!("<w:t xml:space=\"preserve\">{escaped}</w:t></w:r>"));
+                if let Some(ref url) = span.link_url {
+                    let u = url
+                        .replace('&', "&amp;")
+                        .replace('<', "&lt;")
+                        .replace('"', "&quot;");
+                    // Wave G deep-slice: styled link text + URL suffix (full w:hyperlink rels = Epic)
+                    body.push_str(&format!(
+                        r#"<w:t xml:space="preserve">{escaped}</w:t></w:r><w:r><w:rPr><w:u w:val="single"/><w:color w:val="0563C1"/></w:rPr><w:t xml:space="preserve"> [{u}]</w:t></w:r>"#
+                    ));
+                } else {
+                    body.push_str(&format!(
+                        r#"<w:t xml:space="preserve">{escaped}</w:t></w:r>"#
+                    ));
+                }
             }
         }
         body.push_str("</w:p>");
@@ -323,7 +438,15 @@ mod tests {
                 image_url: None,
                 bookmark_name: None,
                 lang: None,
+                box_width_pct: None,
+                image_wrap: None,
+                image_width_pct: None,
                 table_cells: None,
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
                 inlines: vec![InlineSpan {
                     text: "First".into(),
                     bold: false,
@@ -356,7 +479,15 @@ mod tests {
                 image_url: None,
                 bookmark_name: None,
                 lang: None,
+                box_width_pct: None,
+                image_wrap: None,
+                image_width_pct: None,
                 table_cells: None,
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
                 inlines: vec![],
             },
             Block {
@@ -376,7 +507,15 @@ mod tests {
                 image_url: None,
                 bookmark_name: None,
                 lang: None,
+                box_width_pct: None,
+                image_wrap: None,
+                image_width_pct: None,
                 table_cells: None,
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
                 inlines: vec![InlineSpan::plain("After break")],
             },
         ];
@@ -394,5 +533,48 @@ mod tests {
                 .any(|b| b.block_type == BlockType::PageBreak)
                 || reimport.blocks.len() >= 2
         );
+    }
+
+    #[test]
+    fn export_wave_f_table_roundtrip() {
+        let mut doc = EradDocument::empty();
+        doc.blocks = vec![Block {
+            id: "t".into(),
+            block_type: BlockType::Table,
+            heading_level: 0,
+            list_type: None,
+            align: TextAlign::Left,
+            line_spacing: None,
+            indent_mm: None,
+            space_before_pt: None,
+            space_after_pt: None,
+            list_level: 0,
+            list_marker: None,
+            list_restart: false,
+            style_name: None,
+            image_url: None,
+            bookmark_name: None,
+            lang: None,
+            box_width_pct: None,
+            image_wrap: None,
+            image_width_pct: None,
+            table_cells: Some(vec![
+                vec!["H1".into(), "H2".into()],
+                vec!["a".into(), "b".into()],
+            ]),
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
+            inlines: vec![InlineSpan::plain("H1\tH2\na\tb")],
+        }];
+        let out = export_docx(&doc).unwrap();
+        let back = import_docx(&out).unwrap();
+        assert!(!back.legacy_features_dropped);
+        assert_eq!(back.blocks[0].block_type, BlockType::Table);
+        let cells = back.blocks[0].table_cells.as_ref().unwrap();
+        assert_eq!(cells[0], vec!["H1".to_string(), "H2".to_string()]);
+        assert_eq!(cells[1], vec!["a".to_string(), "b".to_string()]);
     }
 }

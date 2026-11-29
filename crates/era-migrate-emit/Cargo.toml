@@ -1,0 +1,15 @@
+[package]
+name = "era-migrate-emit"
+version = "0.1.0"
+edition = "2021"
+description = "ERA Script TS emit from EraIr (Phase B; ADR-0032)"
+publish = false
+
+[lib]
+name = "era_migrate_emit"
+path = "src/lib.rs"
+
+[dependencies]
+era-vba-ast = { path = "../era-vba-ast" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -245,6 +245,9 @@
     mountNav(root);
     mountIcons(root);
     syncUserChip();
+    if (global.EraChrome && global.EraChrome.ensureOfficeTopbarSwitcher) {
+      global.EraChrome.ensureOfficeTopbarSwitcher();
+    }
     wireSessionWatch();
     if (opts.menubar !== false && global.EraOfficeMenubar && global.EraOfficeMenubar.init) {
       var mb = opts.menubarRoot || root.querySelector('#menubar') || '#menubar';

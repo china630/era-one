@@ -36,10 +36,19 @@ func (s *Server) Register(mux *http.ServeMux) {
 
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 	mode := "stub"
-	if os.Getenv("ERA_LIVEKIT_URL") != "" {
+	stubReason := "ERA_LIVEKIT_URL empty — token mint uses stub adapter"
+	livekitURL := os.Getenv("ERA_LIVEKIT_URL")
+	if livekitURL != "" {
 		mode = "livekit"
+		stubReason = ""
 	}
-	writeJSON(w, map[string]string{"status": "ok", "service": "era-conference", "mode": mode})
+	writeJSON(w, map[string]any{
+		"status":             "ok",
+		"service":            "era-conference",
+		"mode":               mode,
+		"livekit_configured": livekitURL != "",
+		"stub_reason":        stubReason,
+	})
 }
 
 func tenantID(r *http.Request) string {

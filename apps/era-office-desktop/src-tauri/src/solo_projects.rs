@@ -7,7 +7,7 @@ use era_projects_core::{ErajBoard, ProjectTask};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::license::{self, LicenseStatus, DEMO_TASK_CAP};
+use crate::license::{self, LicenseStatus};
 
 #[derive(Debug, Error)]
 pub enum SoloProjectsError {
@@ -19,8 +19,8 @@ pub enum SoloProjectsError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Any(#[from] anyhow::Error),
-    #[error("demo limit: board has {tasks} tasks (cap {cap}); activate license to save")]
-    DemoLimit { tasks: usize, cap: usize },
+    #[error("preview expired; activate an ERA1 license to save")]
+    PreviewExpired,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,9 +46,7 @@ impl Default for SoloProjectsState {
             path: None,
             board: ErajBoard::empty(),
             dirty: false,
-            license_token: std::env::var("ERA_SOLO_LICENSE")
-                .ok()
-                .filter(|s| !s.is_empty()),
+            license_token: license::resolve_stored_token(),
         }
     }
 }
@@ -83,14 +81,10 @@ impl SoloProjectsState {
     }
 
     fn gate_save(&self) -> Result<(), SoloProjectsError> {
-        let st = self.license_status();
-        if !st.can_save {
-            return Err(SoloProjectsError::DemoLimit {
-                tasks: self.board.tasks.len(),
-                cap: DEMO_TASK_CAP,
-            });
+        if self.license_status().can_save {
+            return Ok(());
         }
-        Ok(())
+        Err(SoloProjectsError::PreviewExpired)
     }
 
     pub fn save_to(&mut self, path: &Path) -> Result<(), SoloProjectsError> {
@@ -133,36 +127,40 @@ impl SoloProjectsState {
         self.board.name = name.to_string();
         self.dirty = true;
     }
+
+    pub fn set_license_token(&mut self, token: Option<String>) {
+        self.license_token = token.filter(|s| !s.is_empty());
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
 
     #[test]
     fn eraj_roundtrip() {
-        let dir = tempdir().unwrap();
-        let path = dir.path().join("b.eraj");
-        let mut st = SoloProjectsState::default();
-        st.board.name = "Sprint.eraj".into();
-        st.upsert_task(ProjectTask {
-            id: "t1".into(),
-            title: "Do".into(),
-            board: "backlog".into(),
-            drive_object_id: None,
-            assignee: None,
-            due_date: None,
-            labels: vec![],
-            checklist: vec![],
-            priority: None,
-            sort_key: 0,
-            extra: Default::default(),
+        crate::license::with_test_config(|dir| {
+            let path = dir.join("b.eraj");
+            let mut st = SoloProjectsState::default();
+            st.board.name = "Sprint.eraj".into();
+            st.upsert_task(ProjectTask {
+                id: "t1".into(),
+                title: "Do".into(),
+                board: "backlog".into(),
+                drive_object_id: None,
+                assignee: None,
+                due_date: None,
+                labels: vec![],
+                checklist: vec![],
+                priority: None,
+                sort_key: 0,
+                extra: Default::default(),
+            });
+            st.save_to(&path).unwrap();
+            let mut st2 = SoloProjectsState::default();
+            st2.open_path(&path).unwrap();
+            assert_eq!(st2.board.tasks.len(), 1);
+            assert_eq!(st2.board.tasks[0].title, "Do");
         });
-        st.save_to(&path).unwrap();
-        let mut st2 = SoloProjectsState::default();
-        st2.open_path(&path).unwrap();
-        assert_eq!(st2.board.tasks.len(), 1);
-        assert_eq!(st2.board.tasks[0].title, "Do");
     }
 }

@@ -1,6 +1,10 @@
 package kms
 
-import "errors"
+import (
+	"errors"
+	"os"
+	"strings"
+)
 
 // HSM — интерфейс аппаратного модуля (TPM/HSM); prod seal/unseal без RAM-only ключа.
 type HSM interface {
@@ -69,3 +73,23 @@ func (h *StubHSM) UnsealKey() ([]byte, error) {
 }
 
 func (h *StubHSM) Available() bool { return h.ok }
+
+// HSMRequired — ERA_HSM_REQUIRED truthy (CD-C-04 fail-closed).
+func HSMRequired() bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv("ERA_HSM_REQUIRED")))
+	return v == "1" || v == "true" || v == "yes"
+}
+
+// ErrHSMRequired — soft/dev provider rejected when HSM is mandatory.
+var ErrHSMRequired = errors.New("kms: ERA_HSM_REQUIRED=1 but no hardware HSM available")
+
+// EnforceHSMRequired rejects software-sealed / unavailable stub when env set.
+func EnforceHSMRequired(p Provider) error {
+	if !HSMRequired() {
+		return nil
+	}
+	if h, ok := p.(HSM); ok && h.Available() {
+		return nil
+	}
+	return ErrHSMRequired
+}

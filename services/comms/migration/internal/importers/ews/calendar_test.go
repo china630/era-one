@@ -27,3 +27,10 @@ END:VCALENDAR`
 		t.Skip("golden not present")
 	}
 }
+
+func TestWriteStatusStubLabel(t *testing.T) {
+	s := WriteStatus()
+	if s == "" || s[:4] != "stub" {
+		t.Fatalf("expected stub label, got %q", s)
+	}
+}

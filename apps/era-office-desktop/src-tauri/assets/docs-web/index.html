@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/office-assets/office.css"/>
   <link rel="stylesheet" href="/office-assets/menubar.css"/>
 </head>
-<body class="era-app era-docs-app">
+<body class="era-app era-docs-app" data-line="office" data-sku="docs">
   <header class="era-topbar">
     <a class="era-brand" href="/drive/" data-icon="brand">
       <span class="era-brand-mark">ERA Office</span>
@@ -50,7 +50,9 @@
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">File</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="file.new"><span>New</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.newTemplate"><span>New from template…</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.open"><span>Open</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.openRecent"><span>Open recent…</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.import"><span>Import</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.share"><span>Share</span></button>
         <div class="era-menu-sep" role="separator"></div>
@@ -58,17 +60,29 @@
           <button type="button" class="era-menu-item era-submenu-btn" data-icon="download" aria-haspopup="true"><span>Download</span><span class="era-submenu-caret" aria-hidden="true">›</span></button>
           <div class="era-submenu-panel" role="menu">
             <button type="button" class="era-menu-item" data-cmd="file.export"><span>Microsoft Word (.docx)</span></button>
+            <button type="button" class="era-menu-item" data-cmd="file.exportPdf"><span>Download PDF (.pdf)</span></button>
             <button type="button" class="era-menu-item" data-cmd="file.pdf"><span>Print / Save as PDF…</span></button>
+            <button type="button" class="era-menu-item" data-cmd="file.pdfToolkit"><span>PDF close-out / toolkit honesty…</span></button>
             <button type="button" class="era-menu-item era-plus" data-cmd="file.odt" title="ERA+ — OpenDocument Text"><span>OpenDocument (.odt)</span><span class="era-badge">ERA+</span></button>
             <button type="button" class="era-menu-item" data-cmd="file.rtf"><span>Rich Text (.rtf)</span></button>
+            <button type="button" class="era-menu-item" data-cmd="file.txt"><span>Plain text (.txt)</span></button>
+            <button type="button" class="era-menu-item" data-cmd="file.html"><span>HTML (.html) lite</span></button>
+            <button type="button" class="era-menu-item" data-cmd="file.epub"><span>EPUB…</span></button>
           </div>
         </div>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="file.pageSetup"><span>Page setup</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.properties"><span>Properties…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.options"><span>Options…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.protect"><span>Protect document…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.digitalSign"><span>Digital signature…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.masterDocs"><span>Master documents…</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.versions"><span>Version history</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.print"><span>Print</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="file.save"><span>Save</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.saveDrive"><span>Save to Drive…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.openDrive"><span>Open from Drive…</span></button>
       </div>
     </div>
     <div class="era-menu">
@@ -81,10 +95,14 @@
         <button type="button" class="era-menu-item" data-cmd="edit.copy"><span>Copy</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.paste"><span>Paste</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.pastePlain"><span>Paste without formatting</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.pasteSpecial"><span>Paste special…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.clipboardHistory"><span>Clipboard history…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.smartPaste"><span>Smart cut/paste</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="edit.selectAll"><span>Select all</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.find"><span>Find</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.replace"><span>Find and replace</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.goto"><span>Go to…</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="edit.formatPainter"><span>Format Painter</span></button>
       </div>
@@ -93,11 +111,17 @@
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">View</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="view.printLayout"><span>Print layout</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.modes"><span>Read / Outline modes…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.split"><span>Split window</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.navPane"><span>Navigation pane</span></button>
         <button type="button" class="era-menu-item" data-cmd="view.wordCount"><span>Word count</span></button>
-        <button type="button" class="era-menu-item" data-cmd="view.lineNumbers"><span>Line numbers</span></button>
-        <button type="button" class="era-menu-item" data-cmd="view.showMarks"><span>Show formatting marks</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.lineNumbers"><span>Block numbers</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.showMarks"><span>Show formatting marks (lite)</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.revealFmt"><span>Reveal formatting</span></button>
         <button type="button" class="era-menu-item" data-cmd="view.suggest"><span>Suggesting mode</span></button>
-        <button type="button" class="era-menu-item" data-cmd="view.fullscreen"><span>Full screen</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.pageless"><span>Pageless / continuous canvas</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.darkMode"><span>Dark mode editor</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.fullscreen" id="fullscreenMenuItem"><span>Full screen</span></button>
       </div>
     </div>
     <div class="era-menu">
@@ -105,9 +129,23 @@
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="insert.image"><span>Image</span></button>
         <button type="button" class="era-menu-item" data-cmd="insert.table"><span>Table</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.chart"><span>Chart (table placeholder)…</span></button>
         <button type="button" class="era-menu-item" data-cmd="insert.toc"><span>Table of contents</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.cover"><span>Cover page</span></button>
         <button type="button" class="era-menu-item" data-cmd="insert.bookmark"><span>Bookmark</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.crossRef"><span>Cross-reference…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.caption"><span>Caption / Index / Bib…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.citation"><span>Citation / Sources…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.math"><span>Equation / Math…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.shape"><span>Shapes…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.field"><span>Field codes…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.contentControl"><span>Content control…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.ole"><span>OLE / embedded…</span></button>
         <button type="button" class="era-menu-item" data-cmd="insert.textbox"><span>Text box</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.dropCap"><span>Drop cap</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.signature"><span>Signature line</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.quickPart"><span>Quick parts…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.media"><span>Video / audio…</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <div class="era-submenu">
           <button type="button" class="era-menu-item era-submenu-btn" data-icon="file" aria-haspopup="true"><span>Headers &amp; footers</span><span class="era-submenu-caret" aria-hidden="true">›</span></button>
@@ -122,12 +160,16 @@
           <div class="era-submenu-panel" role="menu">
             <button type="button" class="era-menu-item" data-cmd="insert.pageBreak"><span>Page break</span></button>
             <button type="button" class="era-menu-item era-plus" data-cmd="insert.section" title="ERA+ — section break"><span>Section break</span><span class="era-badge">ERA+</span></button>
+            <button type="button" class="era-menu-item era-plus" data-cmd="insert.columnBreak" title="ERA+ — column break"><span>Column break</span><span class="era-badge">ERA+</span></button>
           </div>
         </div>
         <button type="button" class="era-menu-item era-plus" data-cmd="insert.footnote" title="ERA+ — footnotes"><span>Footnote</span><span class="era-badge">ERA+</span></button>
+        <button type="button" class="era-menu-item era-plus" data-cmd="insert.endnote" title="ERA+ — endnotes"><span>Endnote</span><span class="era-badge">ERA+</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="insert.link"><span>Link</span></button>
         <button type="button" class="era-menu-item" data-cmd="insert.comment"><span>Comment</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.mention"><span>@mention in comment…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.smartChip"><span>Smart chip (date / person)…</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="insert.symbol"><span>Symbol</span></button>
         <button type="button" class="era-menu-item" data-cmd="insert.hr"><span>Horizontal line</span></button>
@@ -152,6 +194,14 @@
             <button type="button" class="era-menu-item" data-cmd="format.highlight"><span>Highlight color</span></button>
             <div class="era-menu-sep" role="separator"></div>
             <button type="button" class="era-menu-item" data-cmd="format.clear"><span>Clear formatting</span></button>
+            <div class="era-menu-sep" role="separator"></div>
+            <button type="button" class="era-menu-item" data-cmd="format.caseUpper"><span>UPPERCASE</span></button>
+            <button type="button" class="era-menu-item" data-cmd="format.caseLower"><span>lowercase</span></button>
+            <button type="button" class="era-menu-item" data-cmd="format.caseTitle"><span>Title Case</span></button>
+            <button type="button" class="era-menu-item" data-cmd="format.caseToggle"><span>tOGGLE cASE</span></button>
+            <div class="era-menu-sep" role="separator"></div>
+            <button type="button" class="era-menu-item" data-cmd="format.charSpacing"><span>Character spacing…</span></button>
+            <button type="button" class="era-menu-item" data-cmd="format.textEffect"><span>Text effects…</span></button>
           </div>
         </div>
         <div class="era-submenu">
@@ -183,6 +233,8 @@
             <button type="button" class="era-menu-item" data-cmd="format.indentInc"><span>Increase indent</span></button>
             <button type="button" class="era-menu-item" data-cmd="format.lineSpacing"><span>Line spacing…</span></button>
             <button type="button" class="era-menu-item" data-cmd="format.paraSpacing"><span>Paragraph spacing…</span></button>
+            <button type="button" class="era-menu-item" data-cmd="format.borders"><span>Borders &amp; shading…</span></button>
+            <button type="button" class="era-menu-item" data-cmd="format.tabs"><span>Tabs…</span></button>
           </div>
         </div>
         <div class="era-submenu">
@@ -198,6 +250,8 @@
           </div>
         </div>
         <button type="button" class="era-menu-item" data-cmd="format.columns"><span>Columns</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.themes"><span>Style gallery / themes…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.listDesigner"><span>Multilevel list designer…</span></button>
         <button type="button" class="era-menu-item" data-cmd="format.language"><span>Language</span></button>
       </div>
     </div>
@@ -205,11 +259,17 @@
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Tools</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="tools.spelling"><span>Spelling</span></button>
+        <button type="button" class="era-menu-item" data-cmd="tools.grammar"><span>Grammar / Editor…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="tools.thesaurus"><span>Thesaurus / Translate…</span></button>
         <button type="button" class="era-menu-item" data-cmd="tools.wordCount"><span>Word count</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="tools.review"><span>Review suggested edits</span></button>
         <button type="button" class="era-menu-item" data-cmd="tools.compare"><span>Compare documents</span></button>
+        <button type="button" class="era-menu-item" data-cmd="tools.combine"><span>Combine revisions</span></button>
         <button type="button" class="era-menu-item" data-cmd="tools.merge"><span>Mail merge</span></button>
+        <button type="button" class="era-menu-item" data-cmd="tools.restrict"><span>Restrict editing</span></button>
+        <div class="era-menu-sep" role="separator"></div>
+        <button type="button" class="era-menu-item" data-cmd="tools.macros"><span>Macros / Add-ins / OOXML…</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="tools.summarize"><span>Summarize with AI</span></button>
         <button type="button" class="era-menu-item" data-cmd="tools.rewrite"><span>Rewrite with AI</span></button>
@@ -230,6 +290,9 @@
       <span>ERA Documents — collaborative editing in your contour (not Microsoft Word). Scope notes in Help → About.</span>
       <button type="button" class="era-banner-dismiss" data-dismiss="1" aria-label="Dismiss">✕</button>
     </div>
+    <div id="soloLocalBanner" class="era-banner-warn" role="note" hidden>
+      <span>Solo: <strong>local only</strong> — single editor, no live peers / tenant sync. Comments and suggesting stay on this file.</span>
+    </div>
     <div id="banner" class="era-banner-warn" style="display:none" role="note">
       <span>Some legacy docx features were dropped on import. ERA Documents is collaborative text editing — not Microsoft Word.</span>
     </div>
@@ -243,7 +306,16 @@
         <input id="footerInput" class="era-input" placeholder="Footer text" autocomplete="off"/>
       </label>
       <label class="era-header-footer-check"><input id="pageNumbersChk" type="checkbox"/> Page numbers</label>
+      <label class="era-header-footer-check" title="Document-level; not per-section">
+        <input id="differentFirstChk" type="checkbox"/> Different first page
+      </label>
+      <span id="pageNumHint" class="era-hint" hidden>Page # in print chrome</span>
     </div>
+    <div id="printChrome" class="era-print-chrome" aria-hidden="true">
+      <div class="era-print-header"><span id="printHeaderText"></span><span class="era-print-page" data-page-num></span></div>
+      <div class="era-print-footer"><span id="printFooterText"></span><span class="era-print-page" data-page-num></span></div>
+    </div>
+    <p id="lineNumHint" class="era-line-num-hint" hidden>Block indices (not wrapped visual lines)</p>
 
     <div class="era-toolbar-rail">
     <div id="toolbar" class="era-toolbar era-menubar-toolbar" role="toolbar" aria-label="Formatting">
@@ -375,6 +447,8 @@
       </div>
       <div class="era-toolbar-secondary">
         <input id="findInput" type="search" class="era-input era-find-input" placeholder="Find" aria-label="Find in document"/>
+        <label class="era-find-case" title="Match case"><input id="findMatchCase" type="checkbox"/> Aa</label>
+        <button id="findPrevBtn" type="button" class="era-btn" title="Find previous (Shift+Enter)" aria-label="Find previous">↑</button>
         <button id="findNextBtn" type="button" class="era-icon-btn" data-icon="search" title="Find next" aria-label="Find next"></button>
         <button id="summarizeAIBtn" type="button" class="era-icon-btn" data-icon="sparkle" title="Summarize with AI" aria-label="Summarize with AI"></button>
         <button id="rewriteAIBtn" type="button" class="era-icon-btn" data-icon="sparkle" title="Rewrite with AI" aria-label="Rewrite with AI"></button>
@@ -401,6 +475,9 @@
           <button type="button" class="era-icon-btn" id="commentsCloseBtn" aria-label="Close comments">✕</button>
         </div>
         <p class="era-hint era-comments-hint">On selection · resolve in rail</p>
+        <label class="era-hint" style="display:flex;gap:.35rem;align-items:center;margin:.25rem 0">
+          <input id="commentsUnresolvedOnly" type="checkbox" checked/> Unresolved only
+        </label>
         <ul id="commentsList" class="era-comments-list"></ul>
       </aside>
     </div>
@@ -469,6 +546,9 @@
       <h3 style="margin-top:0">Find and replace</h3>
       <label>Find <input id="replaceFind" class="era-input" style="width:100%"/></label>
       <label style="display:block;margin-top:.5rem">Replace with <input id="replaceWith" class="era-input" style="width:100%"/></label>
+      <label style="display:flex;gap:.35rem;align-items:center;margin-top:.5rem">
+        <input id="replaceMatchCase" type="checkbox"/> Match case
+      </label>
       <div style="margin-top:1rem;display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap">
         <button type="submit" value="cancel" class="era-btn">Cancel</button>
         <button type="submit" value="one" class="era-btn">Replace</button>
@@ -491,7 +571,7 @@
   <dialog id="columnsDlg">
     <form method="dialog" style="padding:1rem;min-width:16rem">
       <h3 style="margin-top:0">Columns</h3>
-      <p class="era-hint">Page column layout (1–3). Details in Help → About.</p>
+      <p class="era-hint">Whole-document columns (1–3). Not Word section columns. Insert → Break → Column break for a soft break.</p>
       <label>Columns
         <select id="columnsSelect" class="era-input" style="display:block;width:100%;margin-top:.25rem">
           <option value="1">1</option>
@@ -519,6 +599,7 @@
         <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="styleItalic"/> Italic</label>
       </div>
       <div style="margin-top:.75rem;display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap">
+        <button type="button" id="styleFromSelBtn" class="era-btn">From selection</button>
         <button type="button" id="styleAddBtn" class="era-btn">Add / update</button>
         <button type="button" id="styleApplyBtn" class="era-btn era-btn-primary">Apply to selection</button>
         <button type="submit" value="ok" class="era-btn">Close</button>
@@ -526,14 +607,45 @@
     </form>
   </dialog>
 
+  <dialog id="symbolDlg">
+    <form method="dialog" style="padding:1rem;min-width:18rem;max-width:24rem">
+      <h3 style="margin-top:0">Insert symbol</h3>
+      <div id="symbolPalette" class="era-symbol-palette" role="listbox" aria-label="Symbols"></div>
+      <p class="era-hint" style="margin:.5rem 0 0">Bordered chars · free-text via Other…</p>
+      <div style="margin-top:.75rem;display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap">
+        <button type="button" id="symbolOtherBtn" class="era-btn">Other…</button>
+        <button type="submit" value="cancel" class="era-btn">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="recentDlg">
+    <form method="dialog" style="padding:1rem;min-width:20rem;max-width:28rem">
+      <h3 style="margin-top:0">Open recent</h3>
+      <ul id="recentList" style="list-style:none;padding:0;margin:.5rem 0;max-height:14rem;overflow:auto"></ul>
+      <div style="display:flex;gap:.5rem;justify-content:flex-end">
+        <button type="submit" value="cancel" class="era-btn">Close</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="reviewDlg">
     <form method="dialog" style="padding:1rem;min-width:20rem;max-width:28rem">
       <h3 style="margin-top:0">Track changes</h3>
+      <p id="reviewSoloHint" class="era-hint" hidden>Solo: local-only review — no multi-user sync.</p>
       <label style="display:flex;gap:.5rem;align-items:center">
         <input type="checkbox" id="trackChangesChk"/> Record edits as revisions
       </label>
+      <label style="display:flex;gap:.5rem;align-items:center;margin-top:.35rem">
+        <input type="checkbox" id="reviewPendingOnly" checked/> Pending only
+      </label>
+      <p id="reviewNavStatus" class="era-hint" style="margin:.35rem 0">No revisions</p>
       <ol id="revisionsList" style="padding-left:1.2rem;max-height:14rem;overflow:auto;margin:.75rem 0"></ol>
       <div style="display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap">
+        <button type="button" id="reviewPrevBtn" class="era-btn">Prev</button>
+        <button type="button" id="reviewNextBtn" class="era-btn">Next</button>
+        <button type="button" id="reviewAcceptCurrent" class="era-btn">Accept</button>
+        <button type="button" id="reviewRejectCurrent" class="era-btn">Reject</button>
         <button type="button" id="reviewAcceptAll" class="era-btn">Accept all</button>
         <button type="button" id="reviewRejectAll" class="era-btn">Reject all</button>
         <button type="submit" value="ok" class="era-btn era-btn-primary">Close</button>
@@ -542,12 +654,21 @@
   </dialog>
 
   <dialog id="compareDlg">
-    <form method="dialog" style="padding:1rem;min-width:22rem;max-width:36rem">
+    <form method="dialog" style="padding:1rem;min-width:22rem;max-width:42rem">
       <h3 style="margin-top:0">Compare documents</h3>
-      <label>Other document id
-        <input id="compareDocId" class="era-input" style="width:100%;margin-top:.25rem" placeholder="drive object id"/>
+      <p class="era-hint">Block/line text diff. Platform: Drive object id. Solo: paste .erad JSON or pick a local file. No apply-as-revisions.</p>
+      <label>Other document id / path
+        <input id="compareDocId" class="era-input" style="width:100%;margin-top:.25rem" placeholder="drive object id or Solo path"/>
       </label>
-      <pre id="compareOut" style="max-height:16rem;overflow:auto;background:#f7f9fc;padding:.5rem;font-size:.85rem;white-space:pre-wrap"></pre>
+      <div style="margin-top:.5rem;display:flex;gap:.5rem;flex-wrap:wrap">
+        <input type="file" id="compareFile" accept=".erad,.json,application/json" hidden/>
+        <button type="button" id="comparePickFileBtn" class="era-btn">Pick local .erad</button>
+      </div>
+      <div id="compareSideBySide" class="era-compare-sbs" style="display:none;margin-top:.75rem;gap:.5rem">
+        <pre id="compareLeft" class="era-compare-pane"></pre>
+        <pre id="compareRight" class="era-compare-pane"></pre>
+      </div>
+      <pre id="compareOut" style="max-height:12rem;overflow:auto;background:#f7f9fc;padding:.5rem;font-size:.85rem;white-space:pre-wrap;margin-top:.5rem"></pre>
       <div style="margin-top:.75rem;display:flex;gap:.5rem;justify-content:flex-end">
         <button type="button" id="compareRunBtn" class="era-btn era-btn-primary">Compare</button>
         <button type="submit" value="ok" class="era-btn">Close</button>
@@ -558,11 +679,19 @@
   <dialog id="mergeDlg">
     <form method="dialog" style="padding:1rem;min-width:22rem;max-width:32rem">
       <h3 style="margin-top:0">Mail merge</h3>
-      <p class="era-hint">Use &lt;&lt;Name&gt;&gt; / &lt;&lt;Email&gt;&gt; fields in the document. Paste CSV with header row.</p>
+      <p class="era-hint">Use &lt;&lt;Name&gt;&gt; fields. CSV header + rows. Output is labeled TXT (not Word mail-merge fields).</p>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem">
+        <input type="file" id="mergeFile" accept=".csv,text/csv,text/plain" hidden/>
+        <button type="button" id="mergePickFileBtn" class="era-btn">Pick CSV file</button>
+        <button type="button" id="mergePreviewBtn" class="era-btn">Preview</button>
+      </div>
       <textarea id="mergeCsv" class="era-input" rows="6" style="width:100%;font-family:monospace" placeholder="Name,Email&#10;Ada,ada@example.com"></textarea>
+      <pre id="mergePreview" style="max-height:8rem;overflow:auto;background:#f7f9fc;padding:.5rem;font-size:.8rem;white-space:pre-wrap;margin-top:.5rem;display:none"></pre>
       <div style="margin-top:.75rem;display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap">
         <button type="submit" value="cancel" class="era-btn">Cancel</button>
-        <button type="submit" value="run" class="era-btn era-btn-primary">Generate</button>
+        <button type="submit" value="apply" class="era-btn">Apply first row</button>
+        <button type="submit" value="apply_all" class="era-btn">Apply all rows</button>
+        <button type="submit" value="run" class="era-btn era-btn-primary">Download TXT</button>
       </div>
     </form>
   </dialog>
@@ -582,7 +711,7 @@
     </form>
   </dialog>
 
-  <input type="file" id="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden/>
+  <input type="file" id="file" accept=".docx,.odt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text" hidden/>
   <style>
     .era-doc-ruler-track {
       position: relative; height: 1.1rem;
@@ -603,30 +732,91 @@
       border-left: 5px solid transparent; border-right: 5px solid transparent;
       border-top: 10px solid var(--era-ink);
     }
+    .era-print-chrome { display: none; }
+    .era-symbol-palette {
+      display: grid; grid-template-columns: repeat(8, 2rem); gap: .35rem;
+    }
+    .era-symbol-palette button {
+      font-size: 1.1rem; line-height: 2rem; height: 2rem; width: 2rem;
+      border: 1px solid var(--era-line); background: #fff; border-radius: 3px; cursor: pointer;
+    }
+    .era-symbol-palette button:hover { background: #f0f4fa; }
+    .doc-textbox { position: relative; }
+    .doc-textbox-resize {
+      position: absolute; right: -4px; top: 0; bottom: 0; width: 8px; cursor: ew-resize;
+    }
+    #formatPainterBtn.is-armed { outline: 2px solid var(--era-accent); background: #e8f0fe; }
     @media print {
-      .era-topbar, .era-menubar, .era-toolbar, .era-editor-chrome-actions,
-      .era-comments-rail, #authStatus, #banner, #headerStrip, #docRuler, #docRulerV,
-      .era-doc-ruler-corner, dialog { display: none !important; }
+      .era-topbar, .era-menubar, .era-toolbar, .era-toolbar-rail, .era-editor-chrome-actions,
+      .era-comments-rail, #authStatus, #banner, #teBanner, #soloLocalBanner, #headerStrip,
+      #docRuler, #docRulerV, .era-doc-ruler-corner, #lineNumHint, dialog, #saveStatus,
+      .doc-image-ops, .doc-textbox-resize, .era-table-ops, .era-page-frame-hint {
+        display: none !important;
+      }
+      .era-print-chrome { display: block !important; }
+      .era-print-header, .era-print-footer {
+        display: flex; justify-content: space-between; font-size: 10pt; color: #333;
+        margin: 0 0 .5rem; padding-bottom: .25rem; border-bottom: 1px solid #ccc;
+      }
+      .era-print-footer {
+        margin: .75rem 0 0; padding-top: .25rem; border-bottom: none; border-top: 1px solid #ccc;
+      }
+      .era-print-page::after { content: counter(page); }
+      .era-print-chrome:not(.has-page-numbers) .era-print-page { display: none; }
+      .era-print-chrome.different-first .era-print-header::before {
+        content: '(first page differs) ';
+        font-size: 8pt;
+        color: #888;
+      }
+      @page {
+        margin: var(--era-page-margin-mm, 20mm);
+        size: var(--era-page-size, A4) var(--era-page-orient, portrait);
+      }
+      #blocks {
+        zoom: 1 !important;
+        padding: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        column-fill: auto;
+      }
+      #blocks.columns-2 { column-count: 2 !important; }
+      #blocks.columns-3 { column-count: 3 !important; }
+      .doc-block[data-type="section_break"],
+      .doc-block[data-type="column_break"],
+      .doc-block[data-type="page_break"] {
+        break-after: page;
+        border: none !important;
+        color: transparent !important;
+        height: 0; margin: 0; padding: 0; overflow: hidden;
+      }
       .era-doc-page { box-shadow: none; border: none; max-width: none; width: auto; min-height: 0; }
       body.era-app { background: #fff; height: auto; overflow: visible; }
     }
+    .era-find-case { display: inline-flex; align-items: center; gap: .2rem; font-size: .75rem; color: var(--era-muted); }
     .doc-block {
       white-space: pre-wrap;
       word-wrap: break-word;
     }
-    .doc-block[data-type="image"] img { max-width: 100%; height: auto; }
+    .doc-block[data-type="image"] img { max-width: 100%; height: auto; display: block; }
+    .doc-block.doc-image-square { overflow: auto; }
+    .doc-block.doc-image-square img { float: left; margin: 0 0.75rem 0.5rem 0; }
+    .doc-image-ops { clear: both; margin-top: .35rem; display: flex; gap: .25rem; flex-wrap: wrap; }
     .doc-block[data-type="table"] table { border-collapse: collapse; width: 100%; }
     .doc-block[data-type="table"] td { border: 1px solid var(--era-line); padding: .25rem .4rem; }
     .doc-block[data-type="bookmark"] { color: var(--era-muted); font-size: .85rem; }
     .doc-block[data-type="toc"] { background: #f7f9fc; padding: .5rem .75rem; border-radius: 4px; }
     .spell-flag { text-decoration: wavy underline #c62828; }
     .doc-block[data-type="text_box"], .doc-textbox {
-      border: 1px solid var(--era-line);
-      padding: .5rem .75rem;
+      border: 1.5px solid #90a4ae;
+      padding: .65rem .9rem;
       background: #fafbfc;
       border-radius: 2px;
-      margin: .35rem 0;
+      margin: .45rem 0;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.6);
     }
+    .doc-toc-row[data-toc-level="1"] { font-weight: 650; }
+    .doc-toc-row[data-toc-level="2"] { opacity: .95; }
+    .doc-toc-row[data-toc-level="3"] { opacity: .9; font-size: .95em; }
     #blocks.era-show-marks .doc-block::after {
       content: '¶';
       color: var(--era-muted);
@@ -644,10 +834,41 @@
       border-top: 1.5px solid var(--era-ink);
       margin: .75rem 0;
     }
-    .doc-block[data-list-restart="1"]::before {
-      content: '① ';
+    .doc-block[data-type="list_item"][data-list="ordered"]::before {
+      content: attr(data-list-index) ". ";
+      position: absolute;
+      left: -1.5rem;
+      color: var(--era-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .doc-block[data-type="list_item"][data-list="bullet"][data-list-marker="circle"]::before { content: "○"; }
+    .doc-block[data-type="list_item"][data-list="bullet"][data-list-marker="square"]::before { content: "■"; }
+    .doc-block[data-type="list_item"][data-list-restart="1"]::after {
+      content: ' ①';
       color: var(--era-accent);
       font-size: .75em;
+    }
+    #revisionsList li.is-current {
+      outline: 2px solid var(--era-accent);
+      background: #e8f0fe;
+      border-radius: 3px;
+      padding: .25rem;
+    }
+    body.era-suggesting::before {
+      content: 'Suggesting';
+      position: fixed;
+      top: .35rem;
+      right: .5rem;
+      z-index: 40;
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: #2e7d32;
+      background: #c8e6c9;
+      padding: .15rem .4rem;
+      border-radius: 3px;
+      pointer-events: none;
     }
     #blocks.line-numbers .doc-block {
       position: relative;
@@ -671,8 +892,52 @@
       color: var(--era-muted);
       margin: 0 0 .35rem;
     }
-    #blocks.columns-2 { column-count: 2; column-gap: 1.5rem; }
-    #blocks.columns-3 { column-count: 3; column-gap: 1.25rem; }
+    .era-doc-table.era-tbl-borders td {
+      border: 1px solid var(--era-line);
+      padding: 0.25rem 0.4rem;
+      min-width: 2.5rem;
+    }
+    .era-doc-table .era-tbl-header td {
+      font-weight: 700;
+      background: #f1f3f4;
+    }
+    .era-merge-field {
+      background: #e3f2fd;
+      border-radius: 2px;
+      padding: 0 0.15rem;
+    }
+    .doc-block[data-type="column_break"] {
+      break-after: column;
+      text-align: center; color: var(--era-muted); font-size: .8rem;
+      border-top: 1px dotted var(--era-line); margin: .5rem 0; padding: .15rem;
+    }
+    .era-compare-sbs { display: grid !important; grid-template-columns: 1fr 1fr; }
+    .era-compare-pane {
+      max-height: 12rem; overflow: auto; background: #f7f9fc; padding: .5rem;
+      font-size: .8rem; white-space: pre-wrap; margin: 0; border: 1px solid var(--era-line);
+    }
+    body.era-print-layout #blocks.era-doc-page {
+      box-shadow: 0 0 0 1px var(--era-line), 0 8px 24px rgba(0,0,0,.08);
+      background-color: #fff;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent calc(var(--era-page-h-px, 1123px) - 2px),
+        #c5cad3 calc(var(--era-page-h-px, 1123px) - 2px),
+        #c5cad3 var(--era-page-h-px, 1123px)
+      );
+      background-size: 100% var(--era-page-h-px, 1123px);
+    }
+    .era-page-frame-hint {
+      font-size: .75rem; color: var(--era-muted); margin: 0 0 .35rem;
+    }
+    .spell-flag { text-decoration: wavy underline #c62828; cursor: pointer; }
+    .spell-suggest {
+      position: absolute; z-index: 20; background: #fff; border: 1px solid var(--era-line);
+      box-shadow: 0 4px 12px rgba(0,0,0,.12); padding: .25rem; font-size: .85rem;
+    }
+    .spell-suggest button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: .25rem .5rem; cursor: pointer; }
+    .spell-suggest button:hover { background: #e8f0fe; }
     .rev-ins { background: #e8f5e9; }
     .rev-del { background: #ffebee; text-decoration: line-through; }
     body.era-suggesting .doc-block { outline: 1px dashed transparent; }
@@ -703,13 +968,92 @@
     .doc-block[data-type="footnote"] {
       font-size: .85rem; border-top: 1px solid var(--era-line); margin-top: .5rem; padding-top: .35rem;
     }
+    /* Wave H lite */
+    body.era-docs-dark {
+      --era-bg: #1e1e1e; --era-fg: #e8e8e8; --era-line: #444; --era-muted: #aaa;
+      background: #1e1e1e; color: #e8e8e8;
+    }
+    body.era-docs-dark .era-topbar,
+    body.era-docs-dark .era-doc-header,
+    body.era-docs-dark .era-menubar,
+    body.era-docs-dark .era-toolbar {
+      background: #2a2a2a; border-color: #444; color: #e8e8e8;
+    }
+    body.era-docs-dark #blocks { background: #252525; color: #e8e8e8; }
+    body.era-docs-locked #blocks { opacity: .92; outline: 2px dashed #f9a825; }
+    .era-drop-cap::first-letter {
+      float: left; font-size: 2.6em; line-height: .85; padding: .05em .1em 0 0; font-weight: 700;
+    }
+    .era-signature-line { margin-top: 2rem; font-family: Georgia, serif; }
+    .era-media-ph { border: 1px dashed var(--era-line); padding: .5rem; background: #fafafa; }
+    body.era-docs-dark .era-media-ph { background: #333; }
+    .era-nav-pane, .era-reveal-pane {
+      position: fixed; top: 8rem; width: 14rem; max-height: 70vh; overflow: auto;
+      background: #fff; border: 1px solid var(--era-line); padding: .5rem .75rem; z-index: 15;
+      box-shadow: 0 4px 16px rgba(0,0,0,.08); font-size: .85rem;
+    }
+    .era-nav-pane { left: .5rem; }
+    .era-reveal-pane { right: .5rem; }
+    body.era-docs-dark .era-nav-pane, body.era-docs-dark .era-reveal-pane { background: #2a2a2a; color: #eee; }
+    .era-nav-pane ul { list-style: none; margin: 0; padding: 0; }
+    .era-nav-pane li { cursor: pointer; padding: .2rem 0; }
+    .era-nav-pane li:hover { color: #1565c0; }
+    .era-reveal-pane pre { white-space: pre-wrap; font-size: .72rem; max-height: 50vh; overflow: auto; }
+    /* Wave I lite */
+    body.era-mode-read .era-toolbar,
+    body.era-mode-read .era-menubar { opacity: .55; }
+    body.era-mode-read #blocks { max-width: 42rem; margin: 0 auto; font-size: 1.1rem; line-height: 1.65; }
+    .era-split-on .era-main { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+    .era-split-pane {
+      border-left: 1px solid var(--era-line); background: #fafafa; overflow: auto; max-height: 70vh;
+    }
+    body.era-docs-dark .era-split-pane { background: #2a2a2a; }
+    .era-split-toolbar { display: flex; justify-content: space-between; align-items: center; padding: .35rem .5rem; border-bottom: 1px solid var(--era-line); font-size: .85rem; }
+    .era-split-body { padding: .5rem; pointer-events: none; }
+    .era-math { font-family: "Cambria Math", "Times New Roman", serif; font-size: 1.15rem; }
+    .era-shape, .era-content-control { display: inline-block; min-width: 8rem; margin: .35rem 0; border-radius: 4px; }
+    .era-chart-ph::before { content: "Chart (table data)"; display: block; font-size: .75rem; color: var(--era-muted); margin-bottom: .25rem; }
+    .era-chart-bars { margin-top: .5rem; display: flex; flex-direction: column; gap: .25rem; }
+    .era-chart-bar-row { display: grid; grid-template-columns: 3rem 1fr 2rem; gap: .35rem; align-items: center; font-size: .8rem; }
+    .era-chart-bar-track { background: #e0e0e0; border-radius: 2px; height: .65rem; overflow: hidden; }
+    .era-chart-bar-fill { background: #1565c0; height: 100%; border-radius: 2px; }
+    .era-cross-ref { color: #1565c0; }
+    .era-cite-pane {
+      position: fixed; right: .5rem; top: 4.5rem; width: 14rem; max-height: 50vh; overflow: auto;
+      background: #fff; border: 1px solid var(--era-line); border-radius: 4px; padding: .5rem; z-index: 40; font-size: .85rem;
+    }
+    body.era-docs-dark .era-cite-pane { background: #2a2a2a; color: #eee; }
+    .era-cite-pane ul { list-style: none; margin: 0; padding: 0; }
+    .era-cite-pane li { cursor: pointer; padding: .2rem 0; }
+    .era-cite-pane li:hover { color: #1565c0; }
+    .era-seal-badge { margin-left: .5rem; font-size: .75rem; color: #2e7d32; }
+    .era-page-chrome { font-size: .75rem; color: var(--era-muted); text-align: right; padding: .25rem .5rem; }
+    @media print { .era-page-chrome { display: block !important; } .era-cite-pane, .era-seal-badge { display: none !important; } }
+    .era-master-link { color: var(--era-muted); border-left: 3px solid #90caf9; padding-left: .5rem; }
+    body.era-theme-classic #blocks { font-family: Georgia, "Times New Roman", serif; }
+    body.era-theme-modern #blocks { font-family: "Segoe UI", system-ui, sans-serif; letter-spacing: .01em; }
+    body.era-theme-gov #blocks { font-family: "Times New Roman", Times, serif; font-size: 14pt; }
   </style>
+  <script src="/office-assets/era-scenario-depth.js"></script>
+  <script src="/office-assets/era-collab-honesty.js"></script>
   <script src="/office-assets/icons.js"></script>
   <script src="/office-assets/menubar.js"></script>
+  <script src="/office-assets/era-chrome.js"></script>
   <script src="/office-assets/shell.js"></script>
   <script src="/office-assets/toolbar-chrome.js"></script>
   <script src="app.js"></script>
   <script src="later.js"></script>
   <script src="era_plus.js"></script>
+  <script src="wave_g.js"></script>
+  <script src="wave_h.js"></script>
+  <script src="wave_i.js"></script>
+  <script src="wave_j.js"></script>
+  <script src="wave_k.js"></script>
+  <script src="wave_l.js"></script>
+  <script src="wave_m.js"></script>
+  <script src="wave_nx.js"></script>
+  <script src="wave_paper04.js"></script>
+  <script src="wave_paper07.js"></script>
+  <script src="wave_paper09.js"></script>
 </body>
 </html>

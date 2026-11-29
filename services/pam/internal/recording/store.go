@@ -4,11 +4,21 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
 )
+
+// ErrVideoUnsupported — Guacamole/graphical video not implemented (CD-C-04).
+var ErrVideoUnsupported = errors.New("recording: video backend unsupported (metadata only)")
+
+// StartVideo rejects graphical session recording until Guacamole path ships.
+func StartVideo(sessionID string) error {
+	_ = sessionID
+	return ErrVideoUnsupported
+}
 
 // Event is protocol metadata (not Guacamole video).
 type Event struct {

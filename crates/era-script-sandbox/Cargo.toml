@@ -1,0 +1,24 @@
+[package]
+name = "era-script-sandbox"
+version = "0.1.0"
+edition = "2021"
+description = "ERA Script EOM sandbox host — run migrated IR on .erat snapshot (ADR-0032; never VBA)"
+publish = false
+
+[lib]
+name = "era_script_sandbox"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+era-tables-core = { path = "../era-tables-core", features = ["script-udf"] }
+era-vba-ast = { path = "../era-vba-ast" }
+era-vba-form = { path = "../era-vba-form" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+era-migrate-emit = { path = "../era-migrate-emit" }
+era-om-map = { path = "../era-om-map" }
+era-vba-ast = { path = "../era-vba-ast" }

@@ -1,0 +1,22 @@
+[package]
+name = "era-vba-migrate"
+version = "0.1.0"
+edition = "2021"
+description = "ERA Office Script Migration CLI — extract + EOM transpile (ADR-0032)"
+publish = false
+
+[[bin]]
+name = "era-vba-migrate"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+era-migrate-emit = { path = "../era-migrate-emit" }
+era-migrate-llm = { path = "../era-migrate-llm" }
+era-om-map = { path = "../era-om-map" }
+era-vba-ast = { path = "../era-vba-ast" }
+era-vba-extract = { path = "../era-vba-extract" }
+era-vba-form = { path = "../era-vba-form" }
+serde_json = "1"
+base64 = "0.22"

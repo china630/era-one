@@ -3,6 +3,27 @@
   var next = params.get('next') || '/drive/';
   if (!next.startsWith('/') || next.startsWith('//')) next = '/drive/';
 
+  var PRODUCT_LABELS = {
+    office: 'ERA Office',
+    comms: 'ERA Communications',
+    control: 'ERA Control',
+  };
+
+  function inferProduct() {
+    var explicit = (params.get('product') || '').toLowerCase();
+    if (PRODUCT_LABELS[explicit]) return explicit;
+    var path = next.split('?')[0];
+    if (path.indexOf('/mail') === 0 || path.indexOf('/chat') === 0) return 'comms';
+    if (path.indexOf('/ui/control') === 0 || path.indexOf('/control') === 0) return 'control';
+    return 'office';
+  }
+
+  var product = inferProduct();
+  document.body.setAttribute('data-product', product);
+  var productEl = document.querySelector('.era-login-product');
+  if (productEl) productEl.textContent = PRODUCT_LABELS[product];
+  document.title = 'Sign in — ' + PRODUCT_LABELS[product];
+
   var stepEmail = document.getElementById('stepEmail');
   var stepPassword = document.getElementById('stepPassword');
   var stepCreate = document.getElementById('stepCreate');

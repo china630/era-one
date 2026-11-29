@@ -2,6 +2,21 @@ package licensegate
 
 import "testing"
 
+func TestNilGateAllowStrict(t *testing.T) {
+	t.Setenv("ERA_LICENSE_STRICT", "")
+	t.Setenv("ERA_PRODUCTION", "")
+	t.Setenv("ERA_ENV_PRODUCTION", "")
+	t.Setenv("ERA_ENV", "")
+	var g *Gate
+	if !g.Allow(ModuleVuln) {
+		t.Fatal("nil Gate must fail-open outside StrictMode")
+	}
+	t.Setenv("ERA_LICENSE_STRICT", "1")
+	if g.Allow(ModuleVuln) {
+		t.Fatal("nil Gate must deny in StrictMode")
+	}
+}
+
 func TestDevDefaultFederatedOff(t *testing.T) {
 	g := DevDefault()
 	if g.Allow(ModuleFederated) {

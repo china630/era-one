@@ -6,7 +6,22 @@ import (
 	"testing"
 
 	"era/services/comms/internal/httpauth"
+	"github.com/golang-jwt/jwt/v5"
 )
+
+func mintJWTNoExp(t *testing.T, secret []byte, tenantID, sub, role string) string {
+	t.Helper()
+	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"tenant_id": tenantID,
+		"sub":       sub,
+		"roles":     []string{role},
+	})
+	s, err := tok.SignedString(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
 
 func TestUnauthWithoutToken(t *testing.T) {
 	t.Setenv("ERA_MAIL_DEV", "")
@@ -84,6 +99,25 @@ func TestInternalToken(t *testing.T) {
 	h(rec2, req2)
 	if rec2.Code != http.StatusNoContent {
 		t.Fatalf("token want 204, got %d", rec2.Code)
+	}
+}
+
+func TestJWTRejectsMissingExp(t *testing.T) {
+	secret := []byte("test-secret-32bytes-minimum!!")
+	t.Setenv("ERA_MAIL_DEV", "")
+	t.Setenv("ERA_IDENTITY_JWT_SECRET", string(secret))
+	// Manually mint without exp (bypass MintDevJWT).
+	tok := mintJWTNoExp(t, secret, "t-demo", "alice", "mail.user")
+	cfg := httpauth.FromEnv("ERA_MAIL_DEV", "mail.user")
+	h := cfg.Wrap(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rec := httptest.NewRecorder()
+	h(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("missing exp want 401, got %d", rec.Code)
 	}
 }
 

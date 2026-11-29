@@ -77,6 +77,22 @@
     }
     .slide-canvas.layout-two_column #slideTitle { grid-column: 1 / -1; }
     .slide-canvas.layout-two_column #slideBody2 { display: block; }
+    .slide-canvas.layout-qa #slideTitle {
+      font-size: 1.75rem;
+      border-left: 4px solid #0b5fff;
+      padding-left: .6rem;
+    }
+    .slide-canvas.layout-qa #slideBody2 { display: none; }
+    .era-embed-badge {
+      margin-top: auto; align-self: flex-start; max-width: 90%;
+      padding: .4rem .65rem; background: #e8f0fe; border: 1px solid #aecbfa;
+      font-size: .8rem; color: #174ea6; white-space: pre-wrap;
+    }
+    .era-qa-tag { color: #0b5fff; font-size: .75rem; font-weight: 600; }
+    .era-present-qa-hint {
+      position: absolute; bottom: 1.25rem; left: 50%; transform: translateX(-50%);
+      font-size: .85rem; opacity: .85; letter-spacing: .02em;
+    }
     #slideBody2 {
       display: none; font-size: 1.05rem; line-height: 1.45; min-height: 4rem;
       white-space: pre-wrap;
@@ -114,6 +130,31 @@
       max-height: 18vh; overflow: auto;
     }
     #presentNotes:empty { display: none; }
+    #presentBlackout {
+      display: none; position: absolute; inset: 0; z-index: 5; background: #000;
+    }
+    #presentBlackout.white { background: #fff; }
+    #presentOverlay.active #presentBlackout:not([hidden]) { display: block; }
+    #filmstrip li.era-slide-hidden { opacity: 0.45; }
+    #filmstrip li .era-hidden-tag { color: var(--era-muted); font-weight: 400; font-size: .75rem; }
+    #workspace.era-outline-view #filmstrip li { font-size: .9rem; }
+    body.era-pres-rulers .slide-canvas {
+      background-image:
+        linear-gradient(to right, transparent 23px, rgba(0,0,0,.08) 24px),
+        linear-gradient(to bottom, transparent 23px, rgba(0,0,0,.08) 24px);
+      background-size: 24px 24px;
+    }
+    body.era-pres-guides .slide-canvas::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      border: 1px dashed rgba(11, 95, 255, 0.35);
+    }
+    .slide-canvas { position: relative; }
+    body[data-handout-n="2"] #printRoot { column-count: 2; }
+    body[data-handout-n="4"] #printRoot { column-count: 2; }
+    body[data-handout-n="6"] #printRoot { column-count: 3; }
+    body[data-handout-n] #printRoot .print-slide {
+      min-height: 40vh; page-break-after: auto; break-inside: avoid; border: 1px solid #dadce0; margin-bottom: .5rem;
+    }
     #filmstrip li[draggable="true"] { cursor: grab; }
     .slide-canvas [contenteditable] {
       outline: none; border-radius: 2px;
@@ -185,6 +226,8 @@
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">File</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="file.new"><span>New</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.newTemplate"><span>New from template…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.openRecent"><span>Open recent…</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.import"><span>Import</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.share"><span>Share</span></button>
         <div class="era-submenu">
@@ -194,9 +237,18 @@
             <button type="button" class="era-menu-item era-plus" data-cmd="file.odp" title="ERA+ — OpenDocument presentation"><span>OpenDocument (.odp)</span><span class="era-badge">ERA+</span></button>
           </div>
         </div>
-        <button type="button" class="era-menu-item" data-cmd="file.print"><span>Print setup</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.print"><span>Print / Save as PDF…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.handouts"><span>Handouts (N-up)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.pdf"><span>Print / Save as PDF…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.properties"><span>Properties…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.password"><span>Protect / password…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.signature"><span>Digital signature…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.importOdp"><span>Import ODP…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.package"><span>Package portable…</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="file.save"><span>Save</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.saveDrive"><span>Save to Drive…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="file.openDrive"><span>Open from Drive…</span></button>
       </div>
     </div>
     <div class="era-menu">
@@ -205,6 +257,12 @@
         <button type="button" class="era-menu-item" data-cmd="edit.undo"><span>Undo</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.redo"><span>Redo</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.find"><span>Find</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.replace"><span>Find and replace…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.selectAll"><span>Select all</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.pasteSpecial"><span>Paste special…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.formatPainter"><span>Format Painter</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.applyPainter"><span>Apply painter</span></button>
+        <button type="button" class="era-menu-item" data-cmd="edit.spell"><span>Spelling…</span></button>
       </div>
     </div>
     <div class="era-menu">
@@ -212,24 +270,55 @@
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="view.present"><span>Present</span></button>
         <button type="button" class="era-menu-item" data-cmd="view.filmstrip"><span>Filmstrip</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.outline"><span>Outline</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.zoom"><span>Zoom…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.rulers"><span>Rulers</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.guides"><span>Guides / snap</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.notesMaster"><span>Notes master…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="view.handoutMaster"><span>Handout master…</span></button>
       </div>
     </div>
     <div class="era-menu">
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Insert</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="insert.image"><span>Image</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.imageCrop"><span>Image crop…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.table"><span>Table (lite)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.chart"><span>Chart…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.sheetsEmbed"><span>Embed Sheets chart (snapshot)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.shapes"><span>Shapes…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.textbox"><span>Text box…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.hyperlink"><span>Hyperlink…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.symbol"><span>Symbol…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.headerFooter"><span>Header / footer…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.date"><span>Date / time</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.video"><span>Video…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.audio"><span>Audio…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.math"><span>Equation…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.smartart"><span>SmartArt (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="insert.ole"><span>OLE object (wall)…</span></button>
       </div>
     </div>
     <div class="era-menu">
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Format</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="format.bold"><span>Bold</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.italic"><span>Italic</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.underline"><span>Underline</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.strike"><span>Strikethrough</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.color"><span>Text color…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.clear"><span>Clear formatting</span></button>
         <button type="button" class="era-menu-item" data-cmd="format.alignLeft"><span>Align left</span></button>
         <button type="button" class="era-menu-item" data-cmd="format.alignCenter"><span>Align center</span></button>
         <button type="button" class="era-menu-item" data-cmd="format.alignRight"><span>Align right</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.bullets"><span>Bullets</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.numbered"><span>Numbered list</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.lineSpacing"><span>Line spacing…</span></button>
         <div class="era-menu-sep" role="separator"></div>
         <button type="button" class="era-menu-item" data-cmd="format.fontInc"><span>Increase font</span></button>
         <button type="button" class="era-menu-item" data-cmd="format.fontDec"><span>Decrease font</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.wordArt"><span>WordArt…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.rotate"><span>Rotate / flip…</span></button>
       </div>
     </div>
     <div class="era-menu">
@@ -238,8 +327,14 @@
         <button type="button" class="era-menu-item" data-cmd="slide.new"><span>New slide</span></button>
         <button type="button" class="era-menu-item" data-cmd="slide.duplicate"><span>Duplicate slide</span></button>
         <button type="button" class="era-menu-item" data-cmd="slide.delete"><span>Delete slide</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slide.hide"><span>Hide / unhide slide</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slide.reset"><span>Reset placeholders</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slide.size"><span>Slide size…</span></button>
         <button type="button" class="era-menu-item" data-cmd="slide.bg"><span>Background…</span></button>
         <button type="button" class="era-menu-item" data-cmd="slide.master"><span>Edit master</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slide.layoutMasters"><span>Layout masters…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slide.customLayout"><span>Custom layout…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slide.transitionAll"><span>Apply transition to all</span></button>
       </div>
     </div>
     <div class="era-menu">
@@ -247,24 +342,57 @@
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="slide.up"><span>Move slide up</span></button>
         <button type="button" class="era-menu-item" data-cmd="slide.down"><span>Move slide down</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.alignObjects"><span>Align objects…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.zOrder"><span>Bring forward…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="format.group"><span>Group…</span></button>
+      </div>
+    </div>
+    <div class="era-menu">
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Slideshow</button>
+      <div class="era-menu-panel" role="menu">
+        <button type="button" class="era-menu-item" data-cmd="view.present"><span>From beginning</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slideshow.kiosk"><span>Kiosk / loop…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="transition.timed"><span>Timed advance…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slideshow.black"><span>Black screen (B)</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slideshow.white"><span>White screen (W)</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slideshow.laser"><span>Laser / pen…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slideshow.rehearsal"><span>Rehearsal…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slideshow.customShow"><span>Custom show…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slideshow.presenterDeep"><span>Presenter view…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slideshow.coach"><span>Presenter coach (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="slideshow.qa"><span>Audience Q&A slide…</span></button>
       </div>
     </div>
     <div class="era-menu">
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Tools</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="edit.find"><span>Find</span></button>
+        <button type="button" class="era-menu-item" data-cmd="transition.duration"><span>Transition duration…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="animations.painter"><span>Animation painter…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="animations.timeline"><span>Animation timeline (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="animations.morphWall"><span>Rich Morph engine (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="design.designer"><span>Designer (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="design.brandKit"><span>Brand kit…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="review.aiSum"><span>AI Summarize…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="review.compare"><span>Compare decks…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="collab.coedit"><span>Co-edit…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="collab.notesCoedit"><span>Speaker notes co-edit…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="engine.vba"><span>Macros / VBA (wall)…</span></button>
+        <button type="button" class="era-menu-item" data-cmd="engine.addins"><span>Add-ins / COM (wall)…</span></button>
       </div>
     </div>
     <div class="era-menu">
       <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Help</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="help.about"><span>About ERA Presentations</span></button>
+        <button type="button" class="era-menu-item" data-cmd="help.depthLadder"><span>Depth ladder (PA–PF)…</span></button>
       </div>
     </div>
   </nav>
 
   <main class="era-main era-main-fluid">
     <p id="authStatus" class="era-status" role="status" aria-live="polite"></p>
+    <p id="presencePeers" class="era-status" aria-live="polite">Peers: —</p>
     <div id="teBanner" class="era-banner-warn" role="note">
       <span>ERA Presentations — deck editing in your contour (not PowerPoint). Transitions are soft client effects; see Help → About.</span>
       <button type="button" class="era-banner-dismiss" data-dismiss="1" aria-label="Dismiss">✕</button>
@@ -328,6 +456,7 @@
             <option value="title_only">Title only</option>
             <option value="section">Section</option>
             <option value="two_column">Two column</option>
+            <option value="qa">Audience Q&amp;A</option>
           </select>
           <button id="dupSlideBtn" type="button" class="era-btn" data-tip="Duplicate slide">Duplicate</button>
           <button id="moveUpBtn" type="button" class="era-icon-btn" data-icon="move" data-tip="Move slide up" aria-label="Move up"></button>
@@ -403,6 +532,7 @@
   </main>
 
   <div id="presentOverlay" aria-modal="true" role="dialog" aria-label="Slideshow">
+    <div id="presentBlackout" hidden aria-hidden="true"></div>
     <div id="presentSlide">
       <h1 id="presentTitle"></h1>
       <div class="body-wrap">
@@ -412,7 +542,7 @@
       <img id="presentImage" alt="" hidden style="max-width:40%;max-height:32%;object-fit:contain;align-self:flex-end;margin-top:auto"/>
     </div>
     <div id="presentNotes" aria-label="Speaker notes"></div>
-    <div id="presentHint">← → navigate · Esc exit</div>
+    <div id="presentHint">← → navigate · Esc exit · B/W blackout</div>
   </div>
 
   <dialog id="shareDlg">
@@ -516,6 +646,8 @@
       body.era-app { background: #fff; }
     }
   </style>
+  <script src="/office-assets/era-scenario-depth.js"></script>
+  <script src="/office-assets/era-collab-honesty.js"></script>
   <script src="/office-assets/icons.js"></script>
   <script src="/office-assets/menubar.js"></script>
   <script src="/office-assets/era-chrome.js"></script>
@@ -523,5 +655,10 @@
   <script src="/office-assets/toolbar-chrome.js"></script>
   <script src="/office-assets/richtext-editor.js"></script>
   <script src="app.js"></script>
+  <script src="wave_pa.js"></script>
+  <script src="wave_ladder.js"></script>
+  <script src="wave_nx.js"></script>
+  <script src="wave_paper06.js"></script>
+  <script src="wave_paper09.js"></script>
 </body>
 </html>

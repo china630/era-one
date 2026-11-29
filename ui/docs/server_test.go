@@ -83,6 +83,9 @@ func TestDocsSPAAppCreateAndAuth(t *testing.T) {
 	if !contains(body, "/api/v1/docs/import") || !contains(body, "export/docx") {
 		t.Fatal("expected import/export docx paths")
 	}
+	if !contains(body, "export/pdf") || !contains(body, "doExportPdf") {
+		t.Fatal("expected PDF export path (PAPER-03)")
+	}
 	if !contains(body, "arrayBufferToBase64") {
 		t.Fatal("expected chunked base64 import helper")
 	}

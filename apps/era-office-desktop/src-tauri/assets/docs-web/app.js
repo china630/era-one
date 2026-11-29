@@ -39,6 +39,34 @@ if (window.EraOfficeShell) {
   }
 }
 
+function isSoloMode() {
+  return (
+    document.body.classList.contains('era-solo') ||
+    (typeof window.__ERA_SOLO__ !== 'undefined' && !!window.__ERA_SOLO__)
+  );
+}
+
+function initSoloLocalBanner() {
+  const el = document.getElementById('soloLocalBanner');
+  if (!el) return;
+  if (isSoloMode()) {
+    el.hidden = false;
+    if (presencePeers) presencePeers.textContent = 'Local only';
+    const presence = document.getElementById('presence');
+    if (presence) presence.title = 'Solo: single editor — no live peers';
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSoloLocalBanner);
+  document.addEventListener('DOMContentLoaded', () => {
+    document.body.classList.add('era-print-layout');
+  });
+} else {
+  initSoloLocalBanner();
+  document.body.classList.add('era-print-layout');
+}
+
 function jwtPayload() {
   const token = localStorage.getItem('era_token') || '';
   if (!token) return null;
@@ -93,7 +121,9 @@ function setDocTitleUI(name, enabled) {
 function refreshPresence() {
   const { userId } = identity();
   if (presenceYou) presenceYou.textContent = userId || 'You';
-  if (presencePeers) presencePeers.textContent = 'Peers: —';
+  if (presencePeers) {
+    presencePeers.textContent = isSoloMode() ? 'Local only' : 'Peers: —';
+  }
   // Never set userChip.textContent — it wipes the green status lamp.
   if (window.EraOfficeShell && EraOfficeShell.syncUserChip) EraOfficeShell.syncUserChip();
 }
@@ -104,6 +134,10 @@ function peerColor(uid) {
 }
 
 function updatePresencePeers(peers) {
+  if (isSoloMode()) {
+    if (presencePeers) presencePeers.textContent = 'Local only';
+    return;
+  }
   const { userId } = identity();
   const others = (peers || []).filter((p) => p && p !== userId);
   if (!presencePeers) return;
@@ -125,24 +159,40 @@ function updatePresencePeers(peers) {
   });
 }
 
+function countWordsInText(text) {
+  if (!text || !String(text).trim()) return 0;
+  return String(text).trim().split(/\s+/).filter(Boolean).length;
+}
+
 function countWords() {
   const text = (docState.blocks || []).map((b) => blockText(b)).join(' ');
-  if (!text.trim()) return 0;
-  return text.trim().split(/\s+/).filter(Boolean).length;
+  return countWordsInText(text);
 }
 
 function countChars() {
   return (docState.blocks || []).map((b) => blockText(b)).join('').length;
 }
 
+function selectionPlainText() {
+  const s = window.getSelection && window.getSelection();
+  if (!s || s.isCollapsed || !s.rangeCount) return '';
+  return String(s.toString() || '');
+}
+
 function estimatePages() {
-  // ~250 words/page for memo estimate
+  // ~250 words/page for memo estimate — honesty: not print-engine pages
   return Math.max(1, Math.ceil(countWords() / 250) || 0);
 }
 
 function updateWordCount() {
   const el = document.getElementById('wordCount');
-  if (el) el.textContent = countWords() + ' words';
+  if (!el) return;
+  const selText = selectionPlainText();
+  if (selText.trim()) {
+    el.textContent = countWordsInText(selText) + ' sel · ' + countWords() + ' words';
+  } else {
+    el.textContent = countWords() + ' words';
+  }
 }
 
 function openWordCountDialog() {
@@ -150,9 +200,21 @@ function openWordCountDialog() {
   const w = document.getElementById('wcWords');
   const c = document.getElementById('wcChars');
   const p = document.getElementById('wcPages');
-  if (w) w.textContent = String(countWords());
-  if (c) c.textContent = String(countChars());
-  if (p) p.textContent = String(countWords() ? estimatePages() : 0);
+  const selText = selectionPlainText();
+  const selW = countWordsInText(selText);
+  const selC = selText.length;
+  if (w) {
+    w.textContent =
+      selW > 0 ? selW + ' (selection) / ' + countWords() + ' (doc)' : String(countWords());
+  }
+  if (c) {
+    c.textContent =
+      selC > 0 ? selC + ' (selection) / ' + countChars() + ' (doc)' : String(countChars());
+  }
+  if (p) {
+    p.textContent =
+      String(countWords() ? estimatePages() : 0) + ' (est. ~250 w/page; not print engine)';
+  }
   if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
   else setAuthStatus(countWords() + ' words', false);
 }
@@ -164,12 +226,18 @@ function syncRulerFromSelection() {
   const sel = selectedBlock();
   const mm = (sel && sel.block && sel.block.indent_mm) || 0;
   const margins = (docState.page && docState.page.margins_mm) || 20;
-  marker.style.left = mm + 'mm';
-  marker.setAttribute('aria-valuenow', String(mm));
   if (track) {
+    const rect = track.getBoundingClientRect();
+    const pct = Math.min(1, Math.max(0, mm / 80));
+    marker.style.left = rect.width ? pct * rect.width + 'px' : mm + 'mm';
     track.style.marginLeft = Math.min(40, margins) * 0.15 + 'rem';
-    track.title = 'Margins ' + margins + 'mm · drag indent (first-line ≈ block indent)';
+    track.title = 'Margins ' + margins + 'mm · indent ' + mm + ' mm (drag)';
+  } else {
+    marker.style.left = mm + 'mm';
   }
+  marker.setAttribute('aria-valuenow', String(mm));
+  marker.setAttribute('aria-valuetext', 'Indent: ' + mm + ' mm');
+  marker.title = 'Indent: ' + mm + ' mm';
 }
 
 function setIndentMm(mm) {
@@ -211,6 +279,46 @@ function initDocRuler() {
     if (ev.target === marker) return;
     setIndentMm(pxToMm(ev.clientX));
   });
+  marker.tabIndex = 0;
+  marker.addEventListener('keydown', (ev) => {
+    if (ev.key === 'ArrowLeft') {
+      ev.preventDefault();
+      setIndentMm(((selectedBlock() && selectedBlock().block.indent_mm) || 0) - 1);
+    } else if (ev.key === 'ArrowRight') {
+      ev.preventDefault();
+      setIndentMm(((selectedBlock() && selectedBlock().block.indent_mm) || 0) + 1);
+    }
+  });
+}
+
+function syncPrintChrome() {
+  const chrome = document.getElementById('printChrome');
+  if (!chrome) return;
+  const ht = document.getElementById('printHeaderText');
+  const ft = document.getElementById('printFooterText');
+  const h = (docState.header && docState.header.text) || '';
+  const f = (docState.footer && docState.footer.text) || '';
+  const pn = !!(
+    (docState.header && docState.header.page_numbers) ||
+    (docState.footer && docState.footer.page_numbers)
+  );
+  const df = !!(
+    (docState.header && docState.header.different_first) ||
+    (docState.footer && docState.footer.different_first)
+  );
+  if (ht) ht.textContent = h;
+  if (ft) ft.textContent = f;
+  chrome.classList.toggle('has-page-numbers', pn);
+  chrome.classList.toggle('different-first', df);
+  const hint = document.getElementById('pageNumHint');
+  if (hint) {
+    hint.hidden = !pn && !df;
+    if (df) hint.textContent = 'Different first page (doc-level; not per-section)';
+    else if (pn) hint.textContent = 'Page # in print chrome';
+  }
+  const mm =
+    docState.page && docState.page.margins_mm != null ? docState.page.margins_mm : 20;
+  document.documentElement.style.setProperty('--era-page-margin-mm', mm + 'mm');
 }
 
 function openTableInsertDialog() {
@@ -323,40 +431,36 @@ function clearFindHighlight() {
   });
 }
 
-function collectFindMatches(query) {
+function findMatchCaseOn() {
+  const a = document.getElementById('findMatchCase');
+  const b = document.getElementById('replaceMatchCase');
+  return !!(a && a.checked) || !!(b && b.checked);
+}
+
+function textIncludes(hay, needle, matchCase) {
+  if (!needle) return false;
+  if (matchCase) return hay.includes(needle);
+  return hay.toLowerCase().includes(needle.toLowerCase());
+}
+
+function collectFindMatches(query, matchCase) {
   if (!query) return [];
-  const q = query.toLowerCase();
   const matches = [];
   for (const block of docState.blocks || []) {
-    if (blockText(block).toLowerCase().includes(q)) {
+    if (textIncludes(blockText(block), query, !!matchCase)) {
       matches.push(block.id);
     }
   }
   return matches;
 }
 
-function findNext() {
-  const input = document.getElementById('findInput');
-  const query = (input && input.value ? input.value : '').trim();
-  clearFindHighlight();
-  if (!query) {
-    findMatches = [];
-    findCursor = -1;
-    lastFindQuery = '';
-    return;
-  }
-  if (query !== lastFindQuery) {
-    findMatches = collectFindMatches(query);
-    findCursor = -1;
-    lastFindQuery = query;
-  }
-  if (!findMatches.length) {
-    setAuthStatus('No matches for “' + query + '”', true);
-    return;
-  }
-  findCursor = (findCursor + 1) % findMatches.length;
+function findKey(query, matchCase) {
+  return (matchCase ? 'C:' : 'i:') + query;
+}
+
+function showFindMatch() {
   const blockId = findMatches[findCursor];
-  const el = blocksEl.querySelector('.doc-block[data-block-id="' + blockId + '"]');
+  const el = blocksEl && blocksEl.querySelector('.doc-block[data-block-id="' + blockId + '"]');
   if (el) {
     el.classList.add('find-highlight');
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -364,10 +468,125 @@ function findNext() {
   }
 }
 
+function findNext() {
+  const input = document.getElementById('findInput');
+  const query = (input && input.value ? input.value : '').trim();
+  const matchCase = findMatchCaseOn();
+  clearFindHighlight();
+  if (!query) {
+    findMatches = [];
+    findCursor = -1;
+    lastFindQuery = '';
+    return;
+  }
+  const key = findKey(query, matchCase);
+  if (key !== lastFindQuery) {
+    findMatches = collectFindMatches(query, matchCase);
+    findCursor = -1;
+    lastFindQuery = key;
+  }
+  if (!findMatches.length) {
+    setAuthStatus('No matches for “' + query + '”', true);
+    return;
+  }
+  findCursor = (findCursor + 1) % findMatches.length;
+  showFindMatch();
+}
+
+function findPrev() {
+  const input = document.getElementById('findInput');
+  const query = (input && input.value ? input.value : '').trim();
+  const matchCase = findMatchCaseOn();
+  clearFindHighlight();
+  if (!query) {
+    findMatches = [];
+    findCursor = -1;
+    lastFindQuery = '';
+    return;
+  }
+  const key = findKey(query, matchCase);
+  if (key !== lastFindQuery) {
+    findMatches = collectFindMatches(query, matchCase);
+    findCursor = 0;
+    lastFindQuery = key;
+  }
+  if (!findMatches.length) {
+    setAuthStatus('No matches for “' + query + '”', true);
+    return;
+  }
+  findCursor = (findCursor - 1 + findMatches.length) % findMatches.length;
+  showFindMatch();
+}
+
+function syncFormatToolbar() {
+  const fontSel = document.getElementById('fontSelect');
+  const sizeSel = document.getElementById('sizeSelect');
+  const styleSel = document.getElementById('styleSelect');
+  const sel = selectedBlock();
+  if (!sel) return;
+  const { block } = sel;
+  let marks = blockMarks(block);
+  try {
+    const range = typeof selectionOrTypingRange === 'function' ? selectionOrTypingRange(sel) : null;
+    if (range && range.end > range.start && block.inlines && block.inlines.length) {
+      // Prefer marks at caret / selection start.
+      let off = 0;
+      for (const span of block.inlines) {
+        const len = (span.text || '').length;
+        if (off + len > range.start) {
+          marks = {
+            bold: !!span.bold,
+            italic: !!span.italic,
+            underline: !!span.underline,
+            strike: !!span.strike,
+            superscript: !!span.superscript,
+            subscript: !!span.subscript,
+            link_url: span.link_url || '',
+            font_family: span.font_family || '',
+            font_size_pt: span.font_size_pt != null ? span.font_size_pt : null,
+            color: span.color || '',
+            highlight: span.highlight || '',
+          };
+          break;
+        }
+        off += len;
+      }
+    }
+  } catch (_) {}
+  if (fontSel && marks.font_family) {
+    const opt = Array.from(fontSel.options).find(
+      (o) => o.value.toLowerCase() === String(marks.font_family).toLowerCase()
+    );
+    if (opt) fontSel.value = opt.value;
+  }
+  if (sizeSel && marks.font_size_pt) {
+    const pt = String(marks.font_size_pt);
+    if (Array.from(sizeSel.options).some((o) => o.value === pt)) sizeSel.value = pt;
+  }
+  if (styleSel) {
+    let styleVal = 'p';
+    if (block.style_name === 'quote' || block.style_name === 'caption' || block.style_name === 'title') {
+      styleVal = block.style_name;
+    } else if (block.style_name === 'normal') {
+      styleVal = 'p';
+    } else if (block.block_type === 'heading') {
+      styleVal = 'h' + Math.min(6, Math.max(1, block.heading_level || 1));
+    } else if (block.style_name && /^h[1-6]$/i.test(block.style_name)) {
+      styleVal = block.style_name.toLowerCase();
+    } else if (block.style_name && styleSel.querySelector('option[value="custom:' + block.style_name + '"]')) {
+      styleVal = 'custom:' + block.style_name;
+    }
+    if (styleSel.querySelector('option[value="' + styleVal + '"]')) styleSel.value = styleVal;
+  }
+}
+
 function scheduleAutosave() {
   if (!docId) return;
   dirty = true;
   setSaveStatus('Unsaved changes', 'dirty');
+  if (window.EraScenarioDepth) {
+    EraScenarioDepth.saveDraft('docs', docId, docState);
+  }
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(() => {
     autosaveSnapshot().catch(() => {});
@@ -383,6 +602,7 @@ async function autosaveSnapshot() {
   if (ok) {
     dirty = false;
     setSaveStatus('Saved · ' + new Date().toLocaleTimeString(), 'ok');
+    if (window.EraScenarioDepth) EraScenarioDepth.clearDraft('docs', docId);
   } else {
     setSaveStatus('Autosave failed — try Save now', 'err');
   }
@@ -431,7 +651,12 @@ function openShareDialog() {
   if (input) input.value = url;
   if (hint) {
     hint.textContent =
-      'Copy link · ACL is managed in Drive (Share on the Drive object). This dialog does not change permissions.';
+      'Copy link for viewers with access. ACL roles (owner/editor/viewer) are managed in Drive — open Manage ACL. Solo: share is Platform-only.';
+  }
+  const solo = document.body.classList.contains('era-solo');
+  if (solo && hint) {
+    hint.textContent =
+      'Solo: local .erad has no Drive ACL. Share/ACL is Platform/Corporate — use Drive on tenant for permissions.';
   }
   if (driveLink) {
     driveLink.href = '/drive/?share=' + encodeURIComponent(docId);
@@ -881,17 +1106,45 @@ function copyBlockShell(block, id, inlines) {
     list_restart: false,
     style_name: block.style_name,
     lang: block.lang,
+    border_css: block.border_css,
+    shading: block.shading,
+    letter_spacing: block.letter_spacing,
+    text_effect: block.text_effect,
+    tab_stops_mm: block.tab_stops_mm,
     inlines: coalesceInlines(inlines),
   };
 }
 
 function pushUndo() {
   try {
-    undoStack.push(JSON.stringify(docState));
+    const snap = JSON.stringify(docState);
+    // Wave G: coalesce rapid typing — replace last undo if within 800ms and same length band
+    const now = Date.now();
+    if (
+      undoStack.length &&
+      pushUndo._lastAt &&
+      now - pushUndo._lastAt < 800 &&
+      pushUndo._coalesce
+    ) {
+      undoStack[undoStack.length - 1] = snap;
+      pushUndo._lastAt = now;
+      redoStack = [];
+      return;
+    }
+    undoStack.push(snap);
     if (undoStack.length > UNDO_MAX) undoStack.shift();
     redoStack = [];
+    pushUndo._lastAt = now;
   } catch (_) {}
 }
+pushUndo._coalesce = false;
+pushUndo.beginTyping = function () {
+  pushUndo._coalesce = true;
+};
+pushUndo.endTyping = function () {
+  pushUndo._coalesce = false;
+  pushUndo._lastAt = 0;
+};
 
 function restoreSnapshot(json) {
   try {
@@ -967,15 +1220,33 @@ function renderComments() {
   const ul = document.getElementById('commentsList');
   if (!ul) return;
   ul.innerHTML = '';
-  const comments = docState.comments || [];
-  if (!comments.length) {
+  const filterEl = document.getElementById('commentsUnresolvedOnly');
+  const unresolvedOnly = !!(filterEl && filterEl.checked);
+  const solo =
+    document.body.classList.contains('era-solo') ||
+    (typeof window.__ERA_SOLO__ !== 'undefined' && window.__ERA_SOLO__);
+  const hint = document.querySelector('.era-comments-hint');
+  if (hint) {
+    hint.textContent = solo
+      ? 'Solo: comments local to this file · resolve in rail'
+      : 'On selection · resolve in rail';
+  }
+  let comments = docState.comments || [];
+  if (unresolvedOnly) comments = comments.filter((c) => !c.resolved);
+  if (!(docState.comments || []).length) {
     ul.innerHTML = '<li class="era-hint">No comments yet</li>';
+    return;
+  }
+  if (!comments.length) {
+    ul.innerHTML = '<li class="era-hint">No unresolved comments</li>';
     return;
   }
   for (const c of comments) {
     const li = document.createElement('li');
+    li.className = 'era-comment-item' + (c.resolved ? ' is-resolved' : '');
     li.style.borderBottom = '1px solid var(--era-line)';
     li.style.padding = '0.35rem 0';
+    li.style.cursor = 'pointer';
     const open = !c.resolved;
     const quote = c.quote
       ? '<div class="era-hint" style="font-style:italic">“' + escapeHtml(c.quote) + '”</div>'
@@ -996,7 +1267,10 @@ function renderComments() {
       btn.className = 'era-btn';
       btn.textContent = 'Resolve';
       btn.style.marginTop = '0.25rem';
-      btn.addEventListener('click', () => resolveComment(c.id));
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        resolveComment(c.id);
+      });
       li.appendChild(btn);
     }
     li.addEventListener('click', (ev) => {
@@ -1006,6 +1280,7 @@ function renderComments() {
         el.scrollIntoView({ block: 'center' });
         el.classList.add('find-highlight');
         setTimeout(() => el.classList.remove('find-highlight'), 1200);
+        setAuthStatus('Jumped to comment anchor', false);
       }
     });
     ul.appendChild(li);
@@ -1017,6 +1292,7 @@ function applyPageChrome() {
   const page = docState.page || {};
   if (!page.size) page.size = 'a4';
   const mm = page.margins_mm != null ? page.margins_mm : 20;
+  document.documentElement.style.setProperty('--era-page-margin-mm', mm + 'mm');
   if (blocksEl) {
     blocksEl.style.padding = mm + 'mm';
     blocksEl.classList.toggle('landscape', page.orientation === 'landscape');
@@ -1034,6 +1310,12 @@ function applyPageChrome() {
     blocksEl.style.width = w + 'px';
     blocksEl.style.maxWidth = w + 'px';
     blocksEl.style.minHeight = h + 'px';
+    document.documentElement.style.setProperty('--era-page-h-px', h + 'px');
+    document.documentElement.style.setProperty('--era-page-size', a4 ? 'A4' : 'letter');
+    document.documentElement.style.setProperty(
+      '--era-page-orient',
+      landscape ? 'landscape' : 'portrait'
+    );
     const hRuler = document.getElementById('docRuler');
     const vRuler = document.getElementById('docRulerV');
     if (hRuler) hRuler.style.width = w + 'px';
@@ -1041,11 +1323,13 @@ function applyPageChrome() {
     const cols = page.columns != null ? Number(page.columns) : 1;
     blocksEl.classList.toggle('columns-2', cols === 2);
     blocksEl.classList.toggle('columns-3', cols >= 3);
+    updatePrintLayoutHint(h);
   }
   const strip = document.getElementById('headerStrip');
   const hi = document.getElementById('headerInput');
   const fi = document.getElementById('footerInput');
   const pn = document.getElementById('pageNumbersChk');
+  const df = document.getElementById('differentFirstChk');
   if (hi && docState.header) hi.value = docState.header.text || '';
   if (fi && docState.footer) fi.value = docState.footer.text || '';
   if (pn) {
@@ -1054,9 +1338,60 @@ function applyPageChrome() {
       (docState.footer && docState.footer.page_numbers)
     );
   }
-  if (strip && docState.header && (docState.header.text || (docState.footer && docState.footer.text))) {
+  if (df) {
+    df.checked = !!(
+      (docState.header && docState.header.different_first) ||
+      (docState.footer && docState.footer.different_first)
+    );
+  }
+  if (
+    strip &&
+    ((docState.header &&
+      (docState.header.text || docState.header.page_numbers || docState.header.different_first)) ||
+      (docState.footer &&
+        (docState.footer.text || docState.footer.page_numbers || docState.footer.different_first)))
+  ) {
     strip.hidden = false;
   }
+  syncPrintChrome();
+}
+
+let printLayoutOn = true;
+
+function updatePrintLayoutHint(pageH) {
+  let hint = document.getElementById('printLayoutHint');
+  if (!document.body.classList.contains('era-print-layout')) {
+    if (hint) hint.hidden = true;
+    return;
+  }
+  if (!hint && blocksEl && blocksEl.parentElement) {
+    hint = document.createElement('p');
+    hint.id = 'printLayoutHint';
+    hint.className = 'era-page-frame-hint';
+    blocksEl.parentElement.insertBefore(hint, blocksEl);
+  }
+  if (!hint || !blocksEl) return;
+  hint.hidden = false;
+  const h = pageH || parseInt(getComputedStyle(document.documentElement).getPropertyValue('--era-page-h-px'), 10) || 1123;
+  const contentH = Math.max(blocksEl.scrollHeight, blocksEl.offsetHeight || 0);
+  const pages = Math.max(1, Math.ceil(contentH / h));
+  hint.textContent =
+    'Print layout preview · ~' +
+    pages +
+    ' page frame(s) (CSS stack — not a layout engine). Toggle View → Print layout.';
+}
+
+function togglePrintLayout() {
+  printLayoutOn = !printLayoutOn;
+  if (blocksEl) blocksEl.classList.toggle('era-doc-page', printLayoutOn);
+  document.body.classList.toggle('era-print-layout', printLayoutOn);
+  applyPageChrome();
+  setAuthStatus(
+    printLayoutOn
+      ? 'Print layout on (CSS page frames; not Word pagination engine)'
+      : 'Print layout off',
+    false
+  );
 }
 
 function pendingRevisionFor(blockId) {
@@ -1073,9 +1408,10 @@ function renderBlocks() {
   applyPageChrome();
   document.body.classList.toggle('era-suggesting', !!docState.track_changes);
   let blockNum = 0;
+  let orderedN = 0;
   for (const block of docState.blocks) {
     const type = block.block_type || 'paragraph';
-    if (type === 'page_break' || type === 'section_break') {
+    if (type === 'page_break' || type === 'section_break' || type === 'column_break') {
       const br = document.createElement('div');
       br.className = 'doc-block' + (type === 'page_break' ? ' doc-page-break' : '');
       br.dataset.blockId = block.id;
@@ -1084,11 +1420,17 @@ function renderBlocks() {
       br.dataset.line = String(blockNum);
       br.contentEditable = 'false';
       br.setAttribute('contenteditable', 'false');
-      br.textContent = type === 'section_break' ? '— Section break —' : '— Page break —';
-      if (type === 'page_break') {
+      br.textContent =
+        type === 'section_break'
+          ? '— Section break —'
+          : type === 'column_break'
+            ? '— Column break —'
+            : '— Page break —';
+      if (type === 'page_break' || type === 'section_break') {
         br.style.textAlign = 'center';
         br.style.color = 'var(--era-muted)';
-        br.style.borderTop = '1px dashed var(--era-line)';
+        br.style.borderTop =
+          type === 'section_break' ? '2px double var(--era-line)' : '1px dashed var(--era-line)';
         br.style.margin = '1rem 0';
         br.style.padding = '0.25rem';
       }
@@ -1133,23 +1475,88 @@ function renderBlocks() {
       el.style.width = Math.min(100, Math.max(40, wp)) + '%';
       el.style.maxWidth = '100%';
       el.style.boxSizing = 'border-box';
+      el.title = 'Bordered block — not floating Word text box';
+    }
+    if (block.lang) {
+      el.lang = block.lang;
+      el.dataset.lang = block.lang;
     }
     if (type === 'heading') {
       el.dataset.level = String(block.heading_level || 1);
+      orderedN = 0;
     } else {
       delete el.dataset.level;
     }
-    if (block.list_type === 'ordered') el.dataset.list = 'ordered';
+    if (type === 'list_item') {
+      const level = Math.min(8, Math.max(0, block.list_level || 0));
+      el.dataset.listLevel = String(level);
+      el.style.marginLeft = 1.25 + level * 1.1 + 'rem';
+      if (block.list_type === 'ordered') {
+        el.dataset.list = 'ordered';
+        if (block.list_restart || orderedN === 0) orderedN = 1;
+        else orderedN += 1;
+        el.dataset.listIndex = String(orderedN);
+      } else {
+        el.dataset.list = 'bullet';
+        orderedN = 0;
+        const marker = (block.list_marker || 'disc').toLowerCase();
+        el.dataset.listMarker = marker;
+      }
+    } else if (type !== 'heading') {
+      orderedN = 0;
+    }
     if (block.align) el.style.textAlign = block.align === 'justify' ? 'justify' : block.align;
     if (block.indent_mm) el.style.paddingLeft = block.indent_mm + 'mm';
     if (block.style_name === 'title') el.style.fontSize = '1.75rem';
     if (type === 'image' && block.image_url) {
       const alt = escapeHtml(blockText(block) || 'image');
+      const wrap = (block.image_wrap || 'inline').toLowerCase() === 'square' ? 'square' : 'inline';
+      const wp =
+        block.image_width_pct != null
+          ? Math.min(100, Math.max(10, Number(block.image_width_pct)))
+          : 100;
+      el.dataset.imageWrap = wrap;
+      el.classList.add('doc-image-' + wrap);
       const img = document.createElement('img');
       img.alt = blockText(block) || 'image';
+      img.style.width = wp + '%';
       img.style.maxWidth = '100%';
       img.style.height = 'auto';
+      img.title = 'Wrap: ' + wrap + ' · not Word float';
       el.appendChild(img);
+      const toolbar = document.createElement('div');
+      toolbar.className = 'doc-image-ops';
+      toolbar.innerHTML =
+        '<button type="button" class="era-btn era-img-wrap" data-wrap="inline">Inline</button> ' +
+        '<button type="button" class="era-btn era-img-wrap" data-wrap="square">Square</button> ' +
+        '<button type="button" class="era-btn era-img-width">Width…</button>';
+      toolbar.querySelectorAll('.era-img-wrap').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          pushUndo();
+          block.image_wrap = btn.getAttribute('data-wrap');
+          renderBlocks();
+          scheduleAutosave();
+          setAuthStatus('Image wrap: ' + block.image_wrap + ' (not Word float)', false);
+        });
+      });
+      const wBtn = toolbar.querySelector('.era-img-width');
+      if (wBtn) {
+        wBtn.addEventListener('click', async () => {
+          const raw = await EraOfficeShell.promptText({
+            title: 'Image width',
+            label: 'Width % (10–100)',
+            value: String(wp),
+          });
+          if (raw == null) return;
+          const next = Math.min(100, Math.max(10, parseInt(raw, 10) || 100));
+          pushUndo();
+          block.image_width_pct = next;
+          renderBlocks();
+          scheduleAutosave();
+          setAuthStatus('Image width ' + next + '%', false);
+        });
+      }
+      el.appendChild(toolbar);
       const src = block.image_url;
       if (src.startsWith('/api/v1/drive/objects/')) {
         officeFetch(src, { headers: authHeaders() })
@@ -1204,6 +1611,32 @@ function renderBlocks() {
           syncTableTsv(block);
           broadcastTableTextReplace(block.id, prev, blockText(block));
           scheduleAutosave();
+        });
+        td.addEventListener('keydown', (ev) => {
+          const r = parseInt(td.dataset.r, 10);
+          const c = parseInt(td.dataset.c, 10);
+          const rows = tableCellsFromBlock(block);
+          let nr = r;
+          let nc = c;
+          if (ev.key === 'Tab') {
+            ev.preventDefault();
+            nc = ev.shiftKey ? c - 1 : c + 1;
+            if (nc < 0) {
+              nr -= 1;
+              nc = (rows[nr] && rows[nr].length - 1) || 0;
+            } else if (rows[r] && nc >= rows[r].length) {
+              nr += 1;
+              nc = 0;
+            }
+          } else if (ev.key === 'ArrowDown' && (ev.ctrlKey || ev.metaKey)) {
+            ev.preventDefault();
+            nr = r + 1;
+          } else if (ev.key === 'ArrowUp' && (ev.ctrlKey || ev.metaKey)) {
+            ev.preventDefault();
+            nr = r - 1;
+          } else return;
+          const next = el.querySelector('td[data-r="' + nr + '"][data-c="' + nc + '"]');
+          if (next) next.focus();
         });
       });
       const rowBtn = el.querySelector('.era-tbl-row');
@@ -1281,20 +1714,22 @@ function renderBlocks() {
       el.setAttribute('contenteditable', 'false');
       el.classList.add('doc-hr');
       el.innerHTML = '<hr/>';
-    } else if (type === 'footnote') {
+    } else if (type === 'footnote' || type === 'endnote') {
+      const kind = type === 'endnote' ? 'Endnote' : 'Footnote';
       el.innerHTML =
         '<sup class="doc-fn-mark" data-fn="' +
-        escapeHtml(block.bookmark_name || 'fn') +
+        escapeHtml(block.bookmark_name || (type === 'endnote' ? 'en' : 'fn')) +
         '" title="Jump to reference">[' +
-        escapeHtml(block.bookmark_name || 'fn') +
+        escapeHtml(block.bookmark_name || (type === 'endnote' ? 'en' : 'fn')) +
         ']</sup> ' +
         escapeHtml(blockText(block));
-      el.title = 'Footnote ' + (block.bookmark_name || '');
+      el.title = kind + ' ' + (block.bookmark_name || '');
+      el.classList.add(type === 'endnote' ? 'doc-endnote' : 'doc-footnote');
       el.addEventListener('click', (ev) => {
         if (!(ev.target.closest && ev.target.closest('.doc-fn-mark'))) return;
         const mark = '[' + (block.bookmark_name || '') + ']';
         const host = Array.from(blocksEl.querySelectorAll('.doc-block')).find((b) => {
-          if (b.dataset.type === 'footnote') return false;
+          if (b.dataset.type === 'footnote' || b.dataset.type === 'endnote') return false;
           return (b.textContent || '').indexOf(mark) >= 0;
         });
         if (host) {
@@ -1319,6 +1754,35 @@ function renderBlocks() {
       badge.title = 'Pending suggestion — Tools → Review';
       badge.textContent = 'suggested';
       el.appendChild(badge);
+    }
+    if (type === 'text_box') {
+      const wp = block.box_width_pct != null ? Number(block.box_width_pct) : 100;
+      const handle = document.createElement('span');
+      handle.className = 'doc-textbox-resize';
+      handle.title = 'Drag to resize width';
+      handle.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const startX = ev.clientX;
+        const startW = Math.min(100, Math.max(40, wp));
+        const parent = el.parentElement || blocksEl;
+        const onMove = (e2) => {
+          const parentW = parent.getBoundingClientRect().width || 1;
+          const deltaPct = ((e2.clientX - startX) / parentW) * 100;
+          const next = Math.min(100, Math.max(40, Math.round(startW + deltaPct)));
+          block.box_width_pct = next;
+          el.style.width = next + '%';
+        };
+        const onUp = () => {
+          document.removeEventListener('pointermove', onMove);
+          document.removeEventListener('pointerup', onUp);
+          scheduleAutosave();
+          setAuthStatus('Text box width ' + (block.box_width_pct || 100) + '%', false);
+        };
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('pointerup', onUp);
+      });
+      el.appendChild(handle);
     }
     blocksEl.appendChild(el);
   }
@@ -1790,6 +2254,7 @@ function selectedBlock() {
 async function snapshotDoc() {
   if (!docId) return;
   const { tenantId, userId } = identity();
+  setSaveStatus('Saving…', 'busy');
   const res = await officeFetch(`/api/v1/docs/${docId}/snapshot`, {
     method: 'POST',
     headers: authHeaders({ 'Content-Type': 'application/json' }),
@@ -1800,11 +2265,18 @@ async function snapshotDoc() {
       return false;
     }
     const msg =
-      res.status === 403 ? 'Save failed: access denied' : 'Snapshot failed: ' + res.status;
+      res.status === 403
+        ? 'Save failed: access denied (ACL)'
+        : res.status === 409
+          ? 'Save conflict: remote version newer — reload or overwrite carefully'
+          : 'Snapshot failed: ' + res.status;
     setAuthStatus(msg, true);
     setSaveStatus(msg, 'err');
     return false;
   }
+  dirty = false;
+  setSaveStatus('Saved ' + new Date().toLocaleTimeString(), 'ok');
+  setAuthStatus('Saved', false);
   return true;
 }
 
@@ -2013,6 +2485,14 @@ function clearFormatting() {
 
 /** @type {object|null} */
 let formatPainterClip = null;
+let formatPainterMode = 'once'; // 'once' | 'continuous'
+
+function clearFormatPainter() {
+  formatPainterClip = null;
+  formatPainterMode = 'once';
+  const btn = document.getElementById('formatPainterBtn');
+  if (btn) btn.classList.remove('is-armed');
+}
 let showFormattingMarks = false;
 
 function bumpIndent(delta) {
@@ -2069,9 +2549,11 @@ function bumpListLevel(delta) {
   const next = Math.max(0, Math.min(8, cur + delta));
   pushUndo();
   sel.block.list_level = next;
-  sel.el.style.marginLeft = next * 12 + 'mm';
+  sel.el.style.marginLeft = 1.25 + next * 1.1 + 'rem';
+  sel.el.dataset.listLevel = String(next);
   sendOp({ type: 'set_block_format', block_id: sel.block.id, list_level: next });
   scheduleAutosave();
+  setAuthStatus('List level ' + next, false);
 }
 
 async function changeListMarker() {
@@ -2098,6 +2580,7 @@ async function changeListMarker() {
   sel.block.list_marker = marker;
   if (sel.el) sel.el.dataset.listMarker = marker;
   sendOp({ type: 'set_block_format', block_id: sel.block.id, list_marker: sel.block.list_marker });
+  renderBlocks();
   setAuthStatus('List marker: ' + marker, false);
   scheduleAutosave();
 }
@@ -2109,40 +2592,65 @@ function restartListNumbering() {
   sel.block.list_restart = true;
   if (sel.el) sel.el.dataset.listRestart = '1';
   sendOp({ type: 'set_block_format', block_id: sel.block.id, list_restart: true });
-  setAuthStatus('Numbering restart at this item (visible marker ①)', false);
+  renderBlocks();
+  setAuthStatus('Numbering restart at this item', false);
   scheduleAutosave();
 }
 
 function toggleScript(kind) {
-  const sel = selectedBlock();
-  if (!sel) return;
+  const targets = collectFormatTargets();
+  if (!targets.length) {
+    setAuthStatus('Select a paragraph first', true);
+    return;
+  }
+  const ranged = targets.filter((t) => !t.collapsed && t.end > t.start);
+  const mark = kind === 'super' ? 'superscript' : 'subscript';
+  const other = kind === 'super' ? 'subscript' : 'superscript';
+  if (!ranged.length) {
+    const t0 = targets[0];
+    const marks = blockMarks(t0.block);
+    const cur = !!(typingMarks ? typingMarks[mark] : marks[mark]);
+    typingMarks = Object.assign({}, typingMarks || marks, {
+      [mark]: !cur,
+      [other]: false,
+    });
+    setAuthStatus(mark + (!cur ? ' on' : ' off') + ' (typing)', false);
+    return;
+  }
+  let allOn = true;
+  for (const t of ranged) {
+    if (!markAllOnInRange(t.block, t.start, t.end, mark)) allOn = false;
+  }
+  const nextVal = !allOn;
   pushUndo();
-  const marks = blockMarks(sel.block);
-  const on = kind === 'super' ? !marks.superscript : !marks.subscript;
-  sel.block.inlines = [spanFromMarks(blockText(sel.block), marks, {
-    superscript: kind === 'super' ? on : false,
-    subscript: kind === 'sub' ? on : false,
-  })];
-  sel.el.innerHTML = renderInlineHtml(sel.block);
-  sendOp({
-    type: 'set_inline_marks',
-    block_id: sel.block.id,
-    bold: !!marks.bold,
-    italic: !!marks.italic,
-    underline: !!marks.underline,
-    strike: !!marks.strike,
-    superscript: kind === 'super' ? on : false,
-    subscript: kind === 'sub' ? on : false,
-  });
+  for (const t of ranged) {
+    t.block.inlines = applyMarksRangeLocal(t.block.inlines, t.start, t.end, {
+      [mark]: nextVal,
+      [other]: false,
+    });
+    t.el.innerHTML = renderInlineHtml(t.block);
+    const op = {
+      type: 'set_marks_range',
+      block_id: t.block.id,
+      start: t.start,
+      end: t.end,
+    };
+    op[mark] = nextVal;
+    op[other] = false;
+    sendOp(op);
+  }
+  restoreMultiSelection(ranged);
   scheduleAutosave();
+  setAuthStatus(mark + (nextVal ? ' on' : ' off'), false);
 }
 
-function armFormatPainter() {
+function armFormatPainter(mode) {
   const sel = selectedBlock();
   if (!sel) {
     setAuthStatus('Select a block to copy format', true);
     return;
   }
+  formatPainterMode = mode === 'continuous' ? 'continuous' : 'once';
   formatPainterClip = {
     align: sel.block.align,
     indent_mm: sel.block.indent_mm,
@@ -2155,7 +2663,14 @@ function armFormatPainter() {
     list_marker: sel.block.list_marker,
     marks: blockMarks(sel.block),
   };
-  setAuthStatus('Format Painter armed — click a block to apply', false);
+  const btn = document.getElementById('formatPainterBtn');
+  if (btn) btn.classList.add('is-armed');
+  setAuthStatus(
+    formatPainterMode === 'continuous'
+      ? 'Format Painter continuous — click blocks; Esc to cancel'
+      : 'Format Painter armed — click a block to apply',
+    false
+  );
 }
 
 function applyFormatPainterTo(sel) {
@@ -2174,21 +2689,29 @@ function applyFormatPainterTo(sel) {
     list_marker: c.list_marker,
   });
   const plain = blockText(sel.block);
+  const range = selectionOrTypingRange(sel) || { start: 0, end: plain.length };
+  const start = Math.max(0, Math.min(range.start, plain.length));
+  const end = Math.max(start, Math.min(range.end, plain.length));
+  const markStart = end > start ? start : 0;
+  const markEnd = end > start ? end : plain.length;
   const m = c.marks || {};
-  // Preserve multi-span structure by applying marks across the whole block.
-  sel.block.inlines = applyMarksRangeLocal(sel.block.inlines || [{ text: plain }], 0, plain.length, {
-    bold: !!m.bold,
-    italic: !!m.italic,
-    underline: !!m.underline,
-    strike: !!m.strike,
-    superscript: !!m.superscript,
-    subscript: !!m.subscript,
-    font_family: m.font_family || undefined,
-    font_size_pt: m.font_size_pt || undefined,
-    color: m.color || undefined,
-    highlight: m.highlight || undefined,
-  });
-  formatPainterClip = null;
+  sel.block.inlines = applyMarksRangeLocal(
+    sel.block.inlines || [{ text: plain }],
+    markStart,
+    markEnd,
+    {
+      bold: !!m.bold,
+      italic: !!m.italic,
+      underline: !!m.underline,
+      strike: !!m.strike,
+      superscript: !!m.superscript,
+      subscript: !!m.subscript,
+      font_family: m.font_family || undefined,
+      font_size_pt: m.font_size_pt || undefined,
+      color: m.color || undefined,
+      highlight: m.highlight || undefined,
+    }
+  );
   sendOp({
     type: 'set_block_format',
     block_id: sel.block.id,
@@ -2205,8 +2728,8 @@ function applyFormatPainterTo(sel) {
   sendOp({
     type: 'set_marks_range',
     block_id: sel.block.id,
-    start: 0,
-    end: plain.length,
+    start: markStart,
+    end: markEnd,
     bold: !!m.bold,
     italic: !!m.italic,
     underline: !!m.underline,
@@ -2216,31 +2739,35 @@ function applyFormatPainterTo(sel) {
     color: m.color || '',
     highlight: m.highlight || '',
   });
+  if (formatPainterMode !== 'continuous') clearFormatPainter();
   renderBlocks();
   scheduleAutosave();
-  setAuthStatus('Format applied', false);
+  setAuthStatus(
+    formatPainterMode === 'continuous' ? 'Format applied — click another or Esc' : 'Format applied',
+    false
+  );
 }
 
 function toggleShowMarks() {
   showFormattingMarks = !showFormattingMarks;
+  try {
+    sessionStorage.setItem('era_docs_marks', showFormattingMarks ? '1' : '0');
+  } catch (_) {}
   const page = document.getElementById('blocks');
   if (page) page.classList.toggle('era-show-marks', showFormattingMarks);
-  setAuthStatus(showFormattingMarks ? 'Formatting marks on' : 'Formatting marks off', false);
+  setAuthStatus(
+    showFormattingMarks ? 'Formatting marks (lite) on' : 'Formatting marks off',
+    false
+  );
 }
 
-async function insertSymbol() {
+function insertSymbolAtCaret(ch) {
   const sel = selectedBlock();
-  if (!sel) return;
-  const ch = await EraOfficeShell.promptText({
-    title: 'Insert symbol',
-    label: 'Symbol',
-    value: '©',
-    message: 'Examples: © ® ™ § ± →',
-    placeholder: '©',
-  });
-  if (!ch) return;
+  if (!sel || !ch) return;
   pushUndo();
-  const at = blockText(sel.block).length;
+  const offs = selectionOffsetsInBlock(sel.el);
+  const at =
+    offs && offs.start != null ? offs.start : blockText(sel.block).length;
   const marks = typingMarks || blockMarks(sel.block);
   sel.block.inlines = insertTextPreserving(sel.block.inlines, at, ch, marks);
   sel.el.innerHTML = renderInlineHtml(sel.block);
@@ -2250,7 +2777,62 @@ async function insertSymbol() {
     offset: at,
     text: ch,
   });
+  if (typeof selectRangeInBlock === 'function') {
+    selectRangeInBlock(sel.block.id, at + ch.length, at + ch.length);
+  }
   scheduleAutosave();
+}
+
+async function insertSymbol() {
+  const sel = selectedBlock();
+  if (!sel) {
+    setAuthStatus('Select a paragraph first', true);
+    return;
+  }
+  const dlg = document.getElementById('symbolDlg');
+  const palette = document.getElementById('symbolPalette');
+  const SYMBOLS = '©®™§±→•–—…«»№°µ÷×≤≥≠∞✓✗★☆€£¥₽';
+  if (palette) {
+    palette.innerHTML = '';
+    Array.from(SYMBOLS).forEach((ch) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = ch;
+      b.title = ch;
+      b.addEventListener('click', () => {
+        insertSymbolAtCaret(ch);
+        if (dlg && dlg.open) dlg.close();
+        setAuthStatus('Inserted ' + ch, false);
+      });
+      palette.appendChild(b);
+    });
+  }
+  const other = document.getElementById('symbolOtherBtn');
+  if (other) {
+    other.onclick = async () => {
+      const ch = await EraOfficeShell.promptText({
+        title: 'Insert symbol',
+        label: 'Symbol',
+        value: '©',
+        message: 'Free-text fallback',
+        placeholder: '©',
+      });
+      if (ch) {
+        insertSymbolAtCaret(ch);
+        if (dlg && dlg.open) dlg.close();
+      }
+    };
+  }
+  if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+  else {
+    const ch = await EraOfficeShell.promptText({
+      title: 'Insert symbol',
+      label: 'Symbol',
+      value: '©',
+      placeholder: '©',
+    });
+    if (ch) insertSymbolAtCaret(ch);
+  }
 }
 
 async function pastePlainText(t) {
@@ -2392,6 +2974,7 @@ function setListType(kind, marker) {
     if (marker) op.list_marker = marker;
     sendOp(op);
   }
+  renderBlocks();
   scheduleAutosave();
 }
 
@@ -2407,6 +2990,7 @@ function applyStyle(style) {
     if (sel) {
       sel.block.style_name = 'normal';
       sendOp({ type: 'set_block_format', block_id: sel.block.id, style_name: 'normal' });
+      syncFormatToolbar();
     }
     return;
   }
@@ -2419,6 +3003,7 @@ function applyStyle(style) {
       if (style === 'quote') sel.el.style.fontStyle = 'italic';
       sendOp({ type: 'set_block_format', block_id: sel.block.id, style_name: style });
       scheduleAutosave();
+      syncFormatToolbar();
     }
     return;
   }
@@ -2428,11 +3013,34 @@ function applyStyle(style) {
     if (sel) {
       sel.block.style_name = 'title';
       sel.el.style.fontSize = '1.75rem';
+      sendOp({ type: 'set_block_format', block_id: sel.block.id, style_name: 'title' });
+      syncFormatToolbar();
     }
     return;
   }
   const level = parseInt(String(style).replace('h', ''), 10);
-  if (level >= 1 && level <= 6) setBlockType('heading', level);
+  if (level >= 1 && level <= 6) {
+    setBlockType('heading', level);
+    const sel = selectedBlock();
+    if (sel) {
+      sel.block.style_name = 'h' + level;
+      sendOp({ type: 'set_block_format', block_id: sel.block.id, style_name: 'h' + level });
+      syncFormatToolbar();
+    }
+  }
+}
+
+function previewPageSetupLive() {
+  const prevCols = (docState.page && docState.page.columns) || 1;
+  const sizeEl = document.getElementById('pageSize');
+  const orientEl = document.getElementById('pageOrient');
+  const marginsEl = document.getElementById('pageMargins');
+  if (!docState.page) docState.page = {};
+  if (sizeEl) docState.page.size = sizeEl.value || 'a4';
+  if (orientEl) docState.page.orientation = orientEl.value || 'portrait';
+  if (marginsEl) docState.page.margins_mm = parseInt(marginsEl.value, 10) || 20;
+  docState.page.columns = prevCols;
+  applyPageChrome();
 }
 
 function openPageSetup() {
@@ -2441,6 +3049,15 @@ function openPageSetup() {
   document.getElementById('pageSize').value = page.size || 'a4';
   document.getElementById('pageOrient').value = page.orientation || 'portrait';
   document.getElementById('pageMargins').value = page.margins_mm != null ? page.margins_mm : 20;
+  if (!dlg._eraLiveWired) {
+    dlg._eraLiveWired = true;
+    ['pageSize', 'pageOrient', 'pageMargins'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('input', () => previewPageSetupLive());
+      el.addEventListener('change', () => previewPageSetupLive());
+    });
+  }
   if (dlg && dlg.showModal) dlg.showModal();
 }
 
@@ -2455,7 +3072,7 @@ function commitPageSetup() {
   };
   applyPageChrome();
   scheduleAutosave();
-  setAuthStatus('Page setup updated', false);
+  setAuthStatus('Page setup updated (live + print margins)', false);
 }
 
 function showHeaderFooter(which) {
@@ -2465,19 +3082,29 @@ function showHeaderFooter(which) {
   if (!docState.footer) docState.footer = { text: '', page_numbers: false };
   if (which === 'numbers') {
     docState.footer.page_numbers = true;
-    document.getElementById('pageNumbersChk').checked = true;
+    const pn = document.getElementById('pageNumbersChk');
+    if (pn) pn.checked = true;
   }
+  syncHeaderFooterFromInputs();
   setAuthStatus('Edit header/footer below the toolbar', false);
 }
 
 function syncHeaderFooterFromInputs() {
-  if (!docState.header) docState.header = { text: '', page_numbers: false };
-  if (!docState.footer) docState.footer = { text: '', page_numbers: false };
-  docState.header.text = document.getElementById('headerInput').value || '';
-  docState.footer.text = document.getElementById('footerInput').value || '';
-  const pn = document.getElementById('pageNumbersChk').checked;
+  if (!docState.header) docState.header = { text: '', page_numbers: false, different_first: false };
+  if (!docState.footer) docState.footer = { text: '', page_numbers: false, different_first: false };
+  const hi = document.getElementById('headerInput');
+  const fi = document.getElementById('footerInput');
+  const pnEl = document.getElementById('pageNumbersChk');
+  const dfEl = document.getElementById('differentFirstChk');
+  if (hi) docState.header.text = hi.value || '';
+  if (fi) docState.footer.text = fi.value || '';
+  const pn = !!(pnEl && pnEl.checked);
+  const df = !!(dfEl && dfEl.checked);
   docState.header.page_numbers = pn;
   docState.footer.page_numbers = pn;
+  docState.header.different_first = df;
+  docState.footer.different_first = df;
+  syncPrintChrome();
   scheduleAutosave();
 }
 
@@ -2512,14 +3139,34 @@ async function setLink() {
     link_url: url,
   });
   scheduleAutosave();
-  setAuthStatus(url ? 'Link set' : 'Link removed', false);
+  setAuthStatus(url ? 'Link set — Ctrl+click to open' : 'Link removed', false);
 }
+
+// Wave G: Ctrl+click hyperlinks in editor
+document.addEventListener(
+  'click',
+  (ev) => {
+    const a = ev.target && ev.target.closest && ev.target.closest('a.doc-link, a[href]');
+    if (!a || !blocksEl || !blocksEl.contains(a)) return;
+    if (!(ev.ctrlKey || ev.metaKey)) {
+      ev.preventDefault();
+      setAuthStatus('Ctrl+click to open link (or Insert → Link to edit)', false);
+      return;
+    }
+    const href = a.getAttribute('href');
+    if (href) window.open(href, '_blank', 'noopener');
+  },
+  true
+);
 
 async function addComment() {
   const sel = selectedBlock();
   if (!sel) {
     setAuthStatus('Select a paragraph first', true);
     return;
+  }
+  if (document.body.classList.contains('era-solo')) {
+    setAuthStatus('Solo: comments are local to this file (no Drive co-edit)', false);
   }
   const text = await EraOfficeShell.promptText({
     title: 'Add comment',
@@ -2626,7 +3273,14 @@ async function verifyCommsIntent(id) {
     headers: authHeaders(),
   });
   if (!res.ok) {
-    setAuthStatus('Edit link expired or invalid (' + res.status + ').', true);
+    setAuthStatus(
+      res.status === 403
+        ? 'Edit link expired or invalid (403). Request a fresh Comms intent link.'
+        : res.status === 401
+          ? 'Edit link unauthorized — sign in or request a new link.'
+          : 'Edit link expired or invalid (' + res.status + ').',
+      true
+    );
     return false;
   }
   return true;
@@ -2656,13 +3310,191 @@ async function loadDoc(id) {
     return;
   }
   applyDoc(await res.json());
+  const syncClass = res.headers.get('x-era-docs-sync-class') || (isSoloMode() ? 'C' : 'B');
+  if (window.EraCollabHonesty) {
+    EraCollabHonesty.applyToElement(document.getElementById('teBanner'), syncClass);
+  }
   setDocMeta('Document: ' + id);
-  setAuthStatus('Document open', false);
+  setAuthStatus(
+    isSoloMode()
+      ? 'Document open — Class C (Solo single-writer)'
+      : 'Document open — Class ' + syncClass + ' co-edit',
+    false
+  );
   setSaveStatus('All changes saved', 'ok');
   setDocTitleUI('Untitled', true);
   await loadDriveName(id);
   refreshPresence();
   connectSync(id);
+  if (window.EraScenarioDepth) {
+    EraScenarioDepth.pushRecent({
+      kind: 'docs',
+      id: id,
+      title: docName || id,
+      href: '/docs/' + id,
+    });
+    try {
+      const w = JSON.parse(sessionStorage.getItem('era_import_warnings') || 'null');
+      if (w && Array.isArray(w.warnings) && w.warnings.length) {
+        sessionStorage.removeItem('era_import_warnings');
+        const host = document.querySelector('main.era-main') || document.body;
+        EraScenarioDepth.showCompatReport(host, w.warnings);
+      }
+    } catch (_) {}
+    offerDraftRestore('docs', id);
+  }
+}
+
+function offerDraftRestore(kind, id) {
+  if (!window.EraScenarioDepth) return;
+  const draft = EraScenarioDepth.loadDraft(kind, id);
+  if (!draft || !draft.payload) return;
+  const host = document.querySelector('main.era-main') || document.body;
+  EraScenarioDepth.showBanner(host, {
+    message:
+      'Found a local draft from ' +
+      EraScenarioDepth.formatRecentTime(draft.savedAt) +
+      '. Restore unsaved edits?',
+    actions: [
+      {
+        label: 'Restore',
+        onClick: function () {
+          applyDoc(draft.payload);
+          scheduleAutosave();
+          setAuthStatus('Draft restored', false);
+          const b = host.querySelector('.era-sd-banner');
+          if (b) b.remove();
+        },
+      },
+      {
+        label: 'Discard',
+        onClick: function () {
+          EraScenarioDepth.clearDraft(kind, id);
+          const b = host.querySelector('.era-sd-banner');
+          if (b) b.remove();
+        },
+      },
+    ],
+  });
+}
+
+async function createDocumentFromTemplate() {
+  if (!window.EraScenarioDepth) {
+    setAuthStatus('Templates helper not loaded', true);
+    return;
+  }
+  if (!localStorage.getItem('era_token')) {
+    setAuthStatus('Sign in via Drive first (era_token).', true);
+    return;
+  }
+  try {
+    const man = await EraScenarioDepth.loadManifest();
+    const docs = (man.templates || []).filter((t) => t.kind === 'docs');
+    if (!docs.length) {
+      setAuthStatus('No document templates', true);
+      return;
+    }
+    const pick = await EraOfficeShell.chooseOption({
+      title: 'New from template',
+      message: 'Choose a document template',
+      options: docs.map((t, i) => ({
+        value: String(i),
+        label: t.title || t.id || 'Template ' + (i + 1),
+        hint: t.id || '',
+      })),
+      value: '0',
+    });
+    if (pick == null) return;
+    const idx = parseInt(pick, 10);
+    if (!(idx >= 0 && idx < docs.length)) return;
+    const entry = docs[idx];
+    const loaded = await EraScenarioDepth.loadTemplate(entry);
+    const { tenantId, userId } = identity();
+    const name = entry.title + '-' + Date.now() + '.erad';
+    const res = await officeFetch('/api/v1/docs', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        tenant_id: tenantId,
+        user_id: userId,
+        name,
+        document: loaded.data,
+      }),
+    });
+    if (!res.ok) {
+      setAuthStatus('Create from template failed: ' + res.status, true);
+      return;
+    }
+    const data = await res.json();
+    location.href = '/docs/' + data.drive_object_id;
+  } catch (e) {
+    setAuthStatus('Template error: ' + (e && e.message ? e.message : e), true);
+  }
+}
+
+function openRecentItem(it) {
+  if (!it) return;
+  if (it.href) {
+    location.href = it.href;
+    return;
+  }
+  if (it.path && isSoloMode() && typeof window.__ERA_SOLO_OPEN__ === 'function') {
+    window.__ERA_SOLO_OPEN__(it.path);
+    return;
+  }
+  if (it.path && isSoloMode()) {
+    setAuthStatus('Recent path: ' + it.path + ' — use File → Open', false);
+    return;
+  }
+  if (it.id) location.href = '/docs/' + it.id;
+}
+
+async function openRecentDocs() {
+  if (!window.EraScenarioDepth) return;
+  const items = EraScenarioDepth.listRecent(12).filter((x) => x.kind === 'docs' || !x.kind);
+  if (!items.length) {
+    setAuthStatus('No recent documents', true);
+    return;
+  }
+  const dlg = document.getElementById('recentDlg');
+  const list = document.getElementById('recentList');
+  if (list && dlg && typeof dlg.showModal === 'function') {
+    list.innerHTML = '';
+    items.forEach((it) => {
+      const li = document.createElement('li');
+      li.style.marginBottom = '.35rem';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'era-btn';
+      btn.style.width = '100%';
+      btn.style.textAlign = 'left';
+      const when =
+        window.EraScenarioDepth.formatRecentTime && it.at
+          ? EraScenarioDepth.formatRecentTime(it.at)
+          : '';
+      btn.textContent = (it.title || it.id || it.path || 'Document') + (when ? ' · ' + when : '');
+      btn.addEventListener('click', () => {
+        dlg.close();
+        openRecentItem(it);
+      });
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+    dlg.showModal();
+    return;
+  }
+  const pick = await EraOfficeShell.chooseOption({
+    title: 'Open recent',
+    options: items.map((it, i) => ({
+      value: String(i),
+      label: it.title || it.id || it.path || 'Document',
+      hint: it.path || it.id || '',
+    })),
+    value: '0',
+  });
+  if (pick == null) return;
+  const idx = parseInt(pick, 10);
+  if (idx >= 0 && idx < items.length) openRecentItem(items[idx]);
 }
 
 async function createDocument() {
@@ -2671,8 +3503,21 @@ async function createDocument() {
     return;
   }
   const { tenantId, userId } = identity();
-  // Drive forbids duplicate names in a folder — use a unique default.
   const name = 'Untitled-' + Date.now() + '.erad';
+  const seed = {
+    format: 'erad/v1',
+    page: { size: 'a4', orientation: 'portrait', margins_mm: 20, columns: 1 },
+    header: { text: '', page_numbers: false },
+    footer: { text: '', page_numbers: false },
+    blocks: [
+      {
+        id: crypto.randomUUID ? crypto.randomUUID() : 'b-' + Date.now(),
+        block_type: 'paragraph',
+        heading_level: 0,
+        inlines: [{ text: '', bold: false, italic: false, underline: false }],
+      },
+    ],
+  };
   const res = await officeFetch('/api/v1/docs', {
     method: 'POST',
     headers: authHeaders({ 'Content-Type': 'application/json' }),
@@ -2680,6 +3525,7 @@ async function createDocument() {
       tenant_id: tenantId,
       user_id: userId,
       name,
+      document: seed,
     }),
   });
   if (!res.ok) {
@@ -2704,12 +3550,33 @@ document.getElementById('newDocBtn').onclick = () => {
 };
 
 document.getElementById('findNextBtn').onclick = () => findNext();
+const findPrevBtn = document.getElementById('findPrevBtn');
+if (findPrevBtn) findPrevBtn.onclick = () => findPrev();
+const findMatchCaseEl = document.getElementById('findMatchCase');
+if (findMatchCaseEl) {
+  findMatchCaseEl.addEventListener('change', () => {
+    lastFindQuery = '';
+  });
+}
 document.getElementById('findInput').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
-    findNext();
+    if (e.shiftKey) findPrev();
+    else findNext();
   }
 });
+document.addEventListener('selectionchange', () => {
+  clearTimeout(document._eraFmtSyncTimer);
+  document._eraFmtSyncTimer = setTimeout(() => {
+    try {
+      syncFormatToolbar();
+    } catch (_) {}
+  }, 80);
+});
+const commentsUnresolvedOnly = document.getElementById('commentsUnresolvedOnly');
+if (commentsUnresolvedOnly) {
+  commentsUnresolvedOnly.addEventListener('change', () => renderComments());
+}
 
 document.getElementById('boldBtn').onclick = () => toggleMark('bold');
 document.getElementById('italicBtn').onclick = () => toggleMark('italic');
@@ -2741,13 +3608,26 @@ if (listLevelDecBtn) listLevelDecBtn.onclick = () => bumpListLevel(-1);
 const listLevelIncBtn = document.getElementById('listLevelIncBtn');
 if (listLevelIncBtn) listLevelIncBtn.onclick = () => bumpListLevel(1);
 const formatPainterBtn = document.getElementById('formatPainterBtn');
-if (formatPainterBtn) formatPainterBtn.onclick = () => armFormatPainter();
+if (formatPainterBtn) {
+  formatPainterBtn.onclick = () => armFormatPainter('once');
+  formatPainterBtn.ondblclick = (ev) => {
+    ev.preventDefault();
+    armFormatPainter('continuous');
+  };
+}
 const undoBtn = document.getElementById('undoBtn');
 if (undoBtn) undoBtn.onclick = () => undoEdit();
 const redoBtn = document.getElementById('redoBtn');
 if (redoBtn) redoBtn.onclick = () => redoEdit();
 const printBtn = document.getElementById('printBtn');
-if (printBtn) printBtn.onclick = () => window.print();
+if (printBtn) {
+  printBtn.onclick = () => {
+    syncHeaderFooterFromInputs();
+    syncPrintChrome();
+    if (window.EraScenarioDepth) EraScenarioDepth.printDocument();
+    else window.print();
+  };
+}
 const spellBtn = document.getElementById('spellBtn');
 if (spellBtn) spellBtn.onclick = () => runSpellingLite();
 const imageTbBtn = document.getElementById('imageTbBtn');
@@ -2755,14 +3635,41 @@ if (imageTbBtn) imageTbBtn.onclick = () => insertImageBlock();
 const clearFmtBtn = document.getElementById('clearFmtBtn');
 if (clearFmtBtn) clearFmtBtn.onclick = () => clearFormatting();
 const zoomSelect = document.getElementById('zoomSelect');
-if (zoomSelect) {
-  zoomSelect.onchange = () => {
-    const page = document.getElementById('blocks');
-    if (!page) return;
-    const z = parseInt(zoomSelect.value, 10) || 100;
-    page.style.zoom = String(z / 100);
-  };
+function applyZoom(z) {
+  const page = document.getElementById('blocks');
+  if (!page) return;
+  const n = parseInt(z, 10) || 100;
+  page.style.zoom = String(n / 100);
+  try {
+    localStorage.setItem('era_docs_zoom', String(n));
+  } catch (_) {}
+  if (zoomSelect) zoomSelect.value = String(n);
+  syncRulerFromSelection();
 }
+if (zoomSelect) {
+  try {
+    const saved = localStorage.getItem('era_docs_zoom');
+    if (saved && Array.from(zoomSelect.options).some((o) => o.value === saved)) {
+      zoomSelect.value = saved;
+      applyZoom(saved);
+    }
+  } catch (_) {}
+  zoomSelect.onchange = () => applyZoom(zoomSelect.value);
+}
+try {
+  if (sessionStorage.getItem('era_docs_marks') === '1') {
+    showFormattingMarks = true;
+    const page = document.getElementById('blocks');
+    if (page) page.classList.add('era-show-marks');
+  }
+} catch (_) {}
+document.addEventListener('fullscreenchange', () => {
+  const item = document.getElementById('fullscreenMenuItem');
+  if (item) {
+    const span = item.querySelector('span');
+    if (span) span.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  }
+});
 function bumpFontSizeTb(delta) {
   const sel = document.getElementById('sizeSelect');
   const sizes = [10, 11, 12, 14, 16, 18, 24];
@@ -2792,9 +3699,16 @@ document.getElementById('blocks').addEventListener('click', () => {
   if (sel) applyFormatPainterTo(sel);
 });
 
-['headerInput', 'footerInput', 'pageNumbersChk'].forEach((id) => {
+['headerInput', 'footerInput', 'pageNumbersChk', 'differentFirstChk'].forEach((id) => {
   const el = document.getElementById(id);
-  if (el) el.addEventListener('change', () => syncHeaderFooterFromInputs());
+  if (!el) return;
+  el.addEventListener('change', () => syncHeaderFooterFromInputs());
+  if (id !== 'pageNumbersChk' && id !== 'differentFirstChk') {
+    el.addEventListener('input', () => {
+      clearTimeout(el._hfTimer);
+      el._hfTimer = setTimeout(() => syncHeaderFooterFromInputs(), 250);
+    });
+  }
 });
 
 document.getElementById('pageSetupDlg').addEventListener('close', () => {
@@ -2876,8 +3790,24 @@ document.getElementById('file').onchange = async (e) => {
     setAuthStatus('Import failed: no drive_object_id', true);
     return;
   }
+  if (data.warnings && data.warnings.length) {
+    try {
+      sessionStorage.setItem(
+        'era_import_warnings',
+        JSON.stringify({ warnings: data.warnings, at: Date.now() })
+      );
+    } catch (_) {}
+  }
   location.href = '/docs/' + data.drive_object_id;
 };
+
+function exportDownloadName(ext) {
+  const base = (docName || docId || 'export')
+    .replace(/[\\/:*?"<>|]+/g, '_')
+    .replace(/\.erad$/i, '')
+    .trim() || 'export';
+  return base + (ext || '.docx');
+}
 
 document.getElementById('exportBtn').onclick = async () => {
   if (!docId) {
@@ -2896,36 +3826,133 @@ document.getElementById('exportBtn').onclick = async () => {
   const blob = await res.blob();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = (docId || 'export') + '.docx';
+  a.download = exportDownloadName('.docx');
   a.click();
   URL.revokeObjectURL(a.href);
   setAuthStatus('Export ready', false);
 };
 
-document.getElementById('summarizeAIBtn').onclick = () => {
-  const text = (docState.blocks || []).map((b) => blockText(b)).filter(Boolean).join('\n\n');
-  if (!text.trim()) {
-    setAuthStatus('Document has no text to summarize', true);
+async function doExportPdf() {
+  if (!docId) {
+    setAuthStatus('Open a document first', true);
     return;
   }
+  setAuthStatus('Exporting PDF…', false);
+  const res = await officeFetch(`/api/v1/docs/${docId}/export/pdf`, {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    setAuthStatus('PDF export failed: ' + res.status, true);
+    return;
+  }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = exportDownloadName('.pdf');
+  a.click();
+  URL.revokeObjectURL(a.href);
+  if (window.EraScenarioDepth) EraScenarioDepth.exportPdfHint();
+  setAuthStatus('PDF ready (server render; layout may differ from Word)', false);
+}
+
+async function runDocsAI(mode) {
+  const solo =
+    document.body.classList.contains('era-solo') ||
+    (typeof window.__ERA_SOLO__ !== 'undefined' && window.__ERA_SOLO__);
+  if (solo) {
+    setAuthStatus('Solo: AI Summarize/Rewrite is Platform-only (air-gap Store path)', true);
+    return;
+  }
+  const sel = selectedBlock();
+  let text = '';
+  let replaceSel = null;
+  if (mode === 'rewrite' && sel) {
+    const range = selectionOrTypingRange(sel);
+    const full = blockText(sel.block);
+    if (range && range.end > range.start) {
+      text = full.slice(range.start, range.end);
+      replaceSel = { block: sel.block, start: range.start, end: range.end };
+    }
+  }
+  if (!text.trim()) {
+    text = (docState.blocks || []).map((b) => blockText(b)).filter(Boolean).join('\n\n');
+  }
+  if (!text.trim()) {
+    setAuthStatus('Document has no text for AI', true);
+    return;
+  }
+  setAuthStatus(mode === 'rewrite' ? 'Rewriting…' : 'Summarizing…', false);
   try {
-    sessionStorage.setItem('era_office_ai_text', text);
-    sessionStorage.removeItem('era_office_ai_mode');
-  } catch (_) {}
-  location.href = '/office-ai/';
+    const path = mode === 'rewrite' ? '/api/v1/docs-ai/rewrite' : '/api/v1/docs-ai/summarize';
+    const body =
+      mode === 'rewrite'
+        ? { text, instruction: 'Rewrite clearly for a government memo (az/ru/en ok).' }
+        : { text };
+    const res = await officeFetch(path, {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      setAuthStatus('AI failed: ' + res.status + ' — opening Office AI page', true);
+      try {
+        sessionStorage.setItem('era_office_ai_text', text);
+        if (mode === 'rewrite') sessionStorage.setItem('era_office_ai_mode', 'rewrite');
+        else sessionStorage.removeItem('era_office_ai_mode');
+      } catch (_) {}
+      location.href = mode === 'rewrite' ? '/office-ai/?mode=rewrite' : '/office-ai/';
+      return;
+    }
+    const data = await res.json();
+    const out = (mode === 'rewrite' ? data.rewrite : data.summary) || '';
+    if (!out.trim()) {
+      setAuthStatus('AI returned empty result', true);
+      return;
+    }
+    if (mode === 'rewrite' && replaceSel) {
+      pushUndo();
+      const b = replaceSel.block;
+      const before = blockText(b).slice(0, replaceSel.start);
+      const after = blockText(b).slice(replaceSel.end);
+      b.inlines = [spanFromMarks(before + out + after, blockMarks(b))];
+      renderBlocks();
+      scheduleAutosave();
+      setAuthStatus('Rewrite applied to selection (' + (data.mode || 'stub') + ')', false);
+      return;
+    }
+    insertBlockAfter({
+      id: newBlockId(),
+      block_type: 'paragraph',
+      heading_level: 0,
+      style_name: mode === 'rewrite' ? 'normal' : 'caption',
+      inlines: [
+        {
+          text: (mode === 'rewrite' ? 'Rewrite:\n' : 'Summary:\n') + out,
+          bold: false,
+          italic: mode !== 'rewrite',
+          underline: false,
+        },
+      ],
+    });
+    setAuthStatus(
+      (mode === 'rewrite' ? 'Rewrite' : 'Summary') +
+        ' inserted (' +
+        (data.mode || 'stub') +
+        ')',
+      false
+    );
+  } catch (_) {
+    setAuthStatus('AI request failed', true);
+  }
+}
+
+document.getElementById('summarizeAIBtn').onclick = () => {
+  runDocsAI('summarize').catch(() => {});
 };
 
 document.getElementById('rewriteAIBtn').onclick = () => {
-  const text = (docState.blocks || []).map((b) => blockText(b)).filter(Boolean).join('\n\n');
-  if (!text.trim()) {
-    setAuthStatus('Document has no text to rewrite', true);
-    return;
-  }
-  try {
-    sessionStorage.setItem('era_office_ai_text', text);
-    sessionStorage.setItem('era_office_ai_mode', 'rewrite');
-  } catch (_) {}
-  location.href = '/office-ai/?mode=rewrite';
+  runDocsAI('rewrite').catch(() => {});
 };
 
 function doExport() {
@@ -3087,6 +4114,15 @@ async function insertImageBlock() {
     if (url == null || !String(url).trim()) return;
     imageUrl = String(url).trim();
   }
+  const wrapPick = await EraOfficeShell.chooseOption({
+    title: 'Image wrap',
+    message: 'CSS wrap only — not Word float/anchor',
+    options: [
+      { value: 'inline', label: 'Inline', hint: 'In flow' },
+      { value: 'square', label: 'Square', hint: 'Float-ish left with text' },
+    ],
+    value: 'inline',
+  });
   insertBlockAfter({
     id: newBlockId(),
     block_type: 'image',
@@ -3094,8 +4130,10 @@ async function insertImageBlock() {
     inlines: [{ text: alt, bold: false, italic: false, underline: false }],
     image_url: imageUrl,
     image_object_id: objectId || undefined,
+    image_wrap: wrapPick === 'square' ? 'square' : 'inline',
+    image_width_pct: 100,
   });
-  setAuthStatus('Image inserted', false);
+  setAuthStatus('Image inserted (' + (wrapPick === 'square' ? 'square' : 'inline') + ')', false);
 }
 
 function insertTableBlock() {
@@ -3119,19 +4157,33 @@ async function insertBookmarkBlock() {
   setAuthStatus('Bookmark inserted — use Go to bookmark / TOC', false);
 }
 
+function headingLevelOf(b) {
+  if (b.block_type === 'heading') return Math.min(6, Math.max(1, b.heading_level || 1));
+  if (b.style_name && /^h[1-6]$/i.test(b.style_name)) {
+    return parseInt(String(b.style_name).slice(1), 10) || 1;
+  }
+  if (b.heading_level > 0) return Math.min(6, b.heading_level);
+  return 0;
+}
+
 function collectHeadingBlocks() {
-  return (docState.blocks || []).filter(
-    (b) =>
-      b.block_type === 'heading' ||
-      (b.heading_level > 0) ||
-      (b.style_name && /^h[1-6]$/i.test(b.style_name))
-  );
+  return (docState.blocks || []).filter((b) => {
+    const lvl = headingLevelOf(b);
+    return lvl >= 1 && lvl <= 3;
+  });
 }
 
 function tocTextFromHeadings(headings) {
-  return headings.length
-    ? headings.map((b, i) => i + 1 + '. ' + blockText(b) + '\t#' + b.id).join('\n')
-    : '(No headings yet — add Heading 1–3 then refresh TOC)';
+  if (!headings.length) {
+    return '(No headings yet — add Heading 1–3 then refresh TOC)';
+  }
+  return headings
+    .map((b) => {
+      const lvl = headingLevelOf(b);
+      const indent = '  '.repeat(Math.max(0, lvl - 1));
+      return indent + blockText(b) + '\t#' + b.id;
+    })
+    .join('\n');
 }
 
 function refreshTocBlock(block) {
@@ -3153,18 +4205,25 @@ function renderTocLinks(el, block) {
   lines.forEach((line) => {
     const parts = line.split('\t#');
     const row = document.createElement('div');
+    row.className = 'doc-toc-row';
     if (parts.length === 2) {
+      const targetId = parts[1];
+      const targetBlock = (docState.blocks || []).find((b) => b.id === targetId);
+      const lvl = targetBlock ? headingLevelOf(targetBlock) : 1;
+      row.dataset.tocLevel = String(lvl || 1);
+      row.style.paddingLeft = Math.max(0, (lvl || 1) - 1) * 1.1 + 'rem';
       const a = document.createElement('a');
       a.href = '#';
       a.className = 'doc-toc-link';
-      a.textContent = parts[0];
+      a.textContent = parts[0].replace(/^\s+/, '');
       a.addEventListener('click', (ev) => {
         ev.preventDefault();
-        const target = blocksEl.querySelector('.doc-block[data-block-id="' + parts[1] + '"]');
+        const target = blocksEl.querySelector('.doc-block[data-block-id="' + targetId + '"]');
         if (target) {
           target.scrollIntoView({ block: 'center' });
           target.classList.add('find-highlight');
           setTimeout(() => target.classList.remove('find-highlight'), 1200);
+          setAuthStatus('Jumped to heading', false);
         }
       });
       row.appendChild(a);
@@ -3193,6 +4252,14 @@ function insertTocBlock() {
   setAuthStatus('Table of contents inserted', false);
 }
 
+function jumpToBlockEl(el, label) {
+  if (!el) return;
+  el.scrollIntoView({ block: 'center' });
+  el.classList.add('find-highlight');
+  setTimeout(() => el.classList.remove('find-highlight'), 1200);
+  setAuthStatus(label || 'Jumped', false);
+}
+
 async function goToBookmark() {
   const bms = (docState.blocks || []).filter((b) => b.block_type === 'bookmark');
   if (!bms.length) {
@@ -3215,10 +4282,39 @@ async function goToBookmark() {
     return;
   }
   const el = blocksEl.querySelector('.doc-block[data-block-id="' + bm.id + '"]');
-  if (el) {
-    el.scrollIntoView({ block: 'center' });
-    setAuthStatus('Jumped to bookmark ' + String(name).trim(), false);
+  jumpToBlockEl(el, 'Jumped to bookmark ' + String(name).trim());
+}
+
+async function goToDialog() {
+  const mode = await EraOfficeShell.chooseOption({
+    title: 'Go to',
+    message: 'Bookmark or block index (not print page)',
+    options: [
+      { value: 'bookmark', label: 'Bookmark…' },
+      { value: 'block', label: 'Block number…' },
+    ],
+    value: 'bookmark',
+  });
+  if (!mode) return;
+  if (mode === 'bookmark') {
+    await goToBookmark();
+    return;
   }
+  const n = await EraOfficeShell.promptText({
+    title: 'Go to block',
+    label: 'Block number (1…' + ((docState.blocks || []).length || 1) + ')',
+    value: '1',
+    message: 'Block indices — not wrapped visual lines',
+  });
+  if (n == null) return;
+  const idx = parseInt(n, 10) - 1;
+  const blocks = docState.blocks || [];
+  if (!(idx >= 0 && idx < blocks.length)) {
+    setAuthStatus('Block number out of range', true);
+    return;
+  }
+  const el = blocksEl.querySelector('.doc-block[data-block-id="' + blocks[idx].id + '"]');
+  jumpToBlockEl(el, 'Jumped to block ' + (idx + 1));
 }
 
 function openReplaceDialog() {
@@ -3227,23 +4323,43 @@ function openReplaceDialog() {
   const findEl = document.getElementById('replaceFind');
   const findInput = document.getElementById('findInput');
   if (findEl && findInput) findEl.value = findInput.value || '';
+  const findCase = document.getElementById('findMatchCase');
+  const replaceCase = document.getElementById('replaceMatchCase');
+  if (findCase && replaceCase) replaceCase.checked = !!findCase.checked;
   if (typeof dlg.showModal === 'function') dlg.showModal();
 }
 
 function doFindReplace(mode) {
   const find = (document.getElementById('replaceFind').value || '').trim();
   const withText = document.getElementById('replaceWith').value || '';
+  const matchCase = !!(
+    document.getElementById('replaceMatchCase') &&
+    document.getElementById('replaceMatchCase').checked
+  );
   if (!find) return;
   pushUndo();
   let n = 0;
+  const re = matchCase
+    ? null
+    : new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
   for (const b of docState.blocks || []) {
     if (!b.inlines || !b.inlines.length) continue;
     const t = blockText(b);
-    if (!t.includes(find)) continue;
+    if (!textIncludes(t, find, matchCase)) continue;
     if (mode === 'one' && n > 0) break;
-    const next = mode === 'all' ? t.split(find).join(withText) : t.replace(find, withText);
+    let next;
+    let count;
+    if (matchCase) {
+      count = t.split(find).length - 1;
+      next = mode === 'all' ? t.split(find).join(withText) : t.replace(find, withText);
+    } else {
+      const matches = t.match(re);
+      count = matches ? matches.length : 0;
+      next = mode === 'all' ? t.replace(re, withText) : t.replace(re, withText);
+    }
+    if (!count) continue;
     b.inlines = [spanFromMarks(next, blockMarks(b))];
-    n += mode === 'all' ? t.split(find).length - 1 : 1;
+    n += mode === 'all' ? count : 1;
     if (mode === 'one') break;
   }
   renderBlocks();
@@ -3251,13 +4367,47 @@ function doFindReplace(mode) {
   setAuthStatus(n ? 'Replaced ' + n + ' occurrence(s)' : 'No matches', !n);
 }
 
+async function restoreDriveVersion(ver) {
+  if (!docId || ver == null) return;
+  const solo =
+    document.body.classList.contains('era-solo') ||
+    (typeof window.__ERA_SOLO__ !== 'undefined' && window.__ERA_SOLO__);
+  if (solo) {
+    setAuthStatus('Solo: Drive version restore is Platform-only', true);
+    return;
+  }
+  setAuthStatus('Restoring v' + ver + '…', false);
+  const res = await officeFetch(
+    '/api/v1/drive/objects/' +
+      encodeURIComponent(docId) +
+      '/versions/' +
+      encodeURIComponent(String(ver)) +
+      '/restore',
+    { method: 'POST', headers: authHeaders() }
+  );
+  if (!res.ok) {
+    setAuthStatus('Restore failed: ' + res.status, true);
+    return;
+  }
+  await loadDoc(docId);
+  setAuthStatus('Restored Drive version v' + ver + ' as new head', false);
+}
+
 async function openVersionsDialog() {
   if (!docId) return setAuthStatus('Open a document first', true);
   const dlg = document.getElementById('versionsDlg');
   const list = document.getElementById('versionsDlgList');
   if (!dlg || !list) return;
+  const solo =
+    document.body.classList.contains('era-solo') ||
+    (typeof window.__ERA_SOLO__ !== 'undefined' && window.__ERA_SOLO__);
   list.innerHTML = '<li class="era-hint">Loading…</li>';
   if (typeof dlg.showModal === 'function') dlg.showModal();
+  if (solo) {
+    list.innerHTML =
+      '<li class="era-hint">Solo: no Drive version history — use File Save / FS copies</li>';
+    return;
+  }
   try {
     const res = await officeFetch('/api/v1/drive/objects/' + encodeURIComponent(docId) + '/versions', {
       headers: authHeaders(),
@@ -3269,19 +4419,39 @@ async function openVersionsDialog() {
     const data = await res.json();
     const vs = data.versions || data || [];
     if (!vs.length) {
-      list.innerHTML = '<li class="era-hint">No versions yet</li>';
+      list.innerHTML = '<li class="era-hint">No versions yet — Save creates Drive versions</li>';
       return;
     }
     list.innerHTML = '';
-    vs.forEach((v) => {
-      const li = document.createElement('li');
-      li.textContent =
-        'v' +
-        (v.version || v.Version || '?') +
-        (v.created_at || v.CreatedAt ? ' · ' + (v.created_at || v.CreatedAt) : '') +
-        (v.size_bytes != null ? ' · ' + v.size_bytes + ' B' : '');
-      list.appendChild(li);
-    });
+    vs.slice()
+      .reverse()
+      .forEach((v) => {
+        const ver = v.version != null ? v.version : v.Version;
+        const li = document.createElement('li');
+        li.style.marginBottom = '.35rem';
+        li.style.display = 'flex';
+        li.style.flexWrap = 'wrap';
+        li.style.gap = '.35rem';
+        li.style.alignItems = 'center';
+        const label = document.createElement('span');
+        label.textContent =
+          'v' +
+          (ver != null ? ver : '?') +
+          (v.created_at || v.CreatedAt ? ' · ' + (v.created_at || v.CreatedAt) : '') +
+          (v.size_bytes != null || v.SizeBytes != null
+            ? ' · ' + (v.size_bytes != null ? v.size_bytes : v.SizeBytes) + ' B'
+            : '');
+        li.appendChild(label);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'era-btn';
+        btn.textContent = 'Restore';
+        btn.addEventListener('click', () => {
+          restoreDriveVersion(ver).catch(() => {});
+        });
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
   } catch (_) {
     list.innerHTML = '<li class="era-hint">Failed to load versions</li>';
   }
@@ -3290,39 +4460,118 @@ async function openVersionsDialog() {
 async function setBlockLanguage() {
   const sel = selectedBlock();
   if (!sel) return setAuthStatus('Select a paragraph first', true);
-  const lang = await EraOfficeShell.promptText({
-    title: 'Language',
-    label: 'Language (BCP-47)',
+  const pick = await EraOfficeShell.chooseOption({
+    title: 'Language (proofing attr)',
+    message: 'Sets BCP-47 on the block. Full Hunspell spelling is out of scope.',
+    options: [
+      { value: 'az', label: 'Azərbaycan (az)' },
+      { value: 'ru', label: 'Русский (ru)' },
+      { value: 'en', label: 'English (en)' },
+      { value: 'other', label: 'Other BCP-47…' },
+    ],
     value: sel.block.lang || 'en',
-    placeholder: 'en',
   });
-  if (lang == null) return;
+  if (pick == null) return;
+  let lang = pick;
+  if (pick === 'other') {
+    lang = await EraOfficeShell.promptText({
+      title: 'Language',
+      label: 'Language (BCP-47)',
+      value: sel.block.lang || 'en',
+      placeholder: 'en',
+    });
+    if (lang == null) return;
+  }
   pushUndo();
-  sel.block.lang = lang.trim() || undefined;
+  sel.block.lang = String(lang).trim() || undefined;
+  if (sel.el) {
+    if (sel.block.lang) {
+      sel.el.lang = sel.block.lang;
+      sel.el.dataset.lang = sel.block.lang;
+    } else {
+      sel.el.removeAttribute('lang');
+      delete sel.el.dataset.lang;
+    }
+  }
   scheduleAutosave();
-  setAuthStatus('Language: ' + (sel.block.lang || 'default'), false);
+  setAuthStatus('Language attr: ' + (sel.block.lang || 'default') + ' (not full proofing)', false);
 }
 
-const SPELL_IGNORE = new Set();
+const SPELL_IGNORE = loadSpellIgnore();
 const SPELL_WORDLISTS = {
   en: {
-    the: 1, and: 1, for: 1, that: 1, with: 1, this: 1, from: 1, have: 1,
-    document: 1, office: 1, era: 1, drive: 1, table: 1, sheet: 1, presentation: 1,
-    project: 1, paragraph: 1, heading: 1, comment: 1, version: 1, export: 1,
+    the: 1, and: 1, for: 1, that: 1, with: 1, this: 1, from: 1, have: 1, are: 1, was: 1,
+    were: 1, been: 1, will: 1, would: 1, could: 1, should: 1, about: 1, into: 1, over: 1,
+    under: 1, after: 1, before: 1, between: 1, through: 1, during: 1, without: 1, because: 1,
+    document: 1, documents: 1, office: 1, era: 1, drive: 1, table: 1, tables: 1, sheet: 1,
+    presentation: 1, project: 1, paragraph: 1, heading: 1, comment: 1, version: 1, export: 1,
+    import: 1, print: 1, layout: 1, page: 1, pages: 1, footer: 1, header: 1, margin: 1,
+    column: 1, columns: 1, section: 1, footnote: 1, endnote: 1, spelling: 1, merge: 1,
+    compare: 1, review: 1, template: 1, government: 1, ministry: 1, azerbaijan: 1, russian: 1,
+    english: 1, please: 1, thank: 1, regards: 1, attached: 1, memo: 1, order: 1, protocol: 1,
   },
-  ru: { это: 1, для: 1, документ: 1, офис: 1, таблица: 1, проект: 1 },
-  az: { bu: 1, və: 1, sənəd: 1, ofis: 1, cədvəl: 1 },
+  ru: {
+    это: 1, для: 1, документ: 1, документы: 1, офис: 1, таблица: 1, проект: 1, приказ: 1,
+    акт: 1, протокол: 1, приложение: 1, министерство: 1, правительство: 1, страница: 1,
+    заголовок: 1, абзац: 1, колонтитул: 1, сноска: 1, проверка: 1, орфография: 1, версия: 1,
+    экспорт: 1, импорт: 1, печать: 1, макет: 1, колонка: 1, раздел: 1, сравнение: 1,
+  },
+  az: {
+    bu: 1, və: 1, sənəd: 1, sənədlər: 1, ofis: 1, cədvəl: 1, layihə: 1, əmr: 1, akt: 1,
+    protokol: 1, nazirlik: 1, hökumət: 1, səhifə: 1, başlıq: 1, abzas: 1, çap: 1, maket: 1,
+    sütun: 1, bölmə: 1, qeyd: 1, yoxlama: 1, orfoqrafiya: 1, versiya: 1, ixrac: 1, idxal: 1,
+  },
 };
+
+function loadSpellIgnore() {
+  try {
+    const raw = sessionStorage.getItem('era_docs_spell_ignore');
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch (_) {
+    return new Set();
+  }
+}
+
+function persistSpellIgnore() {
+  try {
+    sessionStorage.setItem('era_docs_spell_ignore', JSON.stringify(Array.from(SPELL_IGNORE)));
+  } catch (_) {}
+}
+
+function spellSuggestions(word, dict) {
+  const w = (word || '').toLowerCase();
+  const keys = Object.keys(dict);
+  const out = [];
+  for (let i = 0; i < keys.length && out.length < 5; i++) {
+    const k = keys[i];
+    if (k[0] === w[0] && Math.abs(k.length - w.length) <= 2) out.push(k);
+  }
+  if (!out.length) {
+    for (let i = 0; i < keys.length && out.length < 3; i++) {
+      if (keys[i].length >= 4) out.push(keys[i]);
+    }
+  }
+  return out;
+}
 
 function runSpellingLite() {
   const docLang = ((docState.lang || (docState.page && docState.page.lang) || 'en') + '').slice(0, 2).toLowerCase();
   const common = Object.assign({}, SPELL_WORDLISTS.en, SPELL_WORDLISTS[docLang] || {});
   let flags = 0;
+  document.querySelectorAll('.spell-suggest').forEach((n) => n.remove());
   document.querySelectorAll('.doc-block').forEach((el) => {
     const id = el.dataset.blockId;
     const block = (docState.blocks || []).find((b) => b.id === id);
     if (!block || !block.inlines) return;
-    if (block.block_type === 'image' || block.block_type === 'table') return;
+    if (
+      block.block_type === 'image' ||
+      block.block_type === 'table' ||
+      block.block_type === 'footnote' ||
+      block.block_type === 'endnote'
+    )
+      return;
     const lang = ((block.lang || docLang) + '').slice(0, 2).toLowerCase();
     const dict = Object.assign({}, common, SPELL_WORDLISTS[lang] || {});
     const words = blockText(block).split(/(\s+)/);
@@ -3330,32 +4579,73 @@ function runSpellingLite() {
       .map((w) => {
         const key = w.toLowerCase();
         if (SPELL_IGNORE.has(key)) return escapeHtml(w);
-        if (!/^[A-Za-zÀ-ÿА-яƏəŞşÇçĞğİıÖöÜü]{4,}$/u.test(w) || dict[key]) return escapeHtml(w);
-        if (/[aeiou]{3,}|[^aeiouаеёиоуыэюяə]{5,}/i.test(w)) {
-          flags++;
-          return (
-            '<span class="spell-flag" title="Possible typo — dblclick to ignore" data-word="' +
-            escapeHtml(key) +
-            '">' +
-            escapeHtml(w) +
-            '</span>'
-          );
-        }
-        return escapeHtml(w);
+        if (!/^[A-Za-zÀ-ÿА-яЁёƏəŞşÇçĞğİıÖöÜü]{4,}$/u.test(w) || dict[key]) return escapeHtml(w);
+        // Mid: flag unknown dictionary words (still not Hunspell).
+        flags++;
+        return (
+          '<span class="spell-flag" title="Unknown — click for suggestions / dblclick ignore" data-word="' +
+          escapeHtml(key) +
+          '">' +
+          escapeHtml(w) +
+          '</span>'
+        );
       })
       .join('');
     el.querySelectorAll('.spell-flag').forEach((span) => {
       span.addEventListener('dblclick', () => {
         SPELL_IGNORE.add(span.dataset.word || '');
+        persistSpellIgnore();
         span.classList.remove('spell-flag');
-        setAuthStatus('Ignored: ' + (span.dataset.word || ''), false);
+        setAuthStatus('Ignored (session): ' + (span.dataset.word || ''), false);
+      });
+      span.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        document.querySelectorAll('.spell-suggest').forEach((n) => n.remove());
+        const menu = document.createElement('div');
+        menu.className = 'spell-suggest';
+        menu.style.left = ev.clientX + 'px';
+        menu.style.top = ev.clientY + 'px';
+        menu.style.position = 'fixed';
+        const sugg = spellSuggestions(span.dataset.word, dict);
+        sugg.forEach((s) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = s;
+          btn.addEventListener('click', () => {
+            setAuthStatus('Suggestion: ' + s + ' (replace manually in block)', false);
+            menu.remove();
+          });
+          menu.appendChild(btn);
+        });
+        const ign = document.createElement('button');
+        ign.type = 'button';
+        ign.textContent = 'Ignore';
+        ign.addEventListener('click', () => {
+          SPELL_IGNORE.add(span.dataset.word || '');
+          persistSpellIgnore();
+          span.classList.remove('spell-flag');
+          menu.remove();
+        });
+        menu.appendChild(ign);
+        document.body.appendChild(menu);
+        setTimeout(() => {
+          const close = () => {
+            menu.remove();
+            document.removeEventListener('click', close);
+          };
+          document.addEventListener('click', close);
+        }, 0);
       });
     });
   });
   setAuthStatus(
     flags
-      ? 'Spelling (' + docLang + '): ' + flags + ' issue(s) — dblclick to ignore'
-      : 'Spelling (' + docLang + '): no issues flagged',
+      ? 'Spelling mid (' +
+          docLang +
+          '): ' +
+          flags +
+          ' unknown — click suggest / dblclick ignore (wordlists ≠ Hunspell)'
+      : 'Spelling mid (' + docLang + '): no issues flagged (offline wordlists)',
     false
   );
 }
@@ -3374,23 +4664,50 @@ if (replaceDlg) {
 
 const docsMenuHandlers = {
   'file.new': () => createDocument().catch(() => {}),
+  'file.newTemplate': () => createDocumentFromTemplate().catch(() => {}),
   'file.open': () => {
     location.href = '/drive/';
   },
+  'file.openRecent': openRecentDocs,
   'file.share': () => openShareDialog(),
   'file.import': doImport,
   'file.export': doExport,
+  'file.exportPdf': () => {
+    doExportPdf().catch(() => {});
+  },
   'file.pdf': () => {
-    setAuthStatus('Print / Save as PDF — use the browser Print dialog (no server PDF)', false);
-    window.print();
+    syncHeaderFooterFromInputs();
+    syncPrintChrome();
+    if (window.EraScenarioDepth) EraScenarioDepth.exportPdfHint();
+    else {
+      setAuthStatus('Print → Save as PDF (no server PDF)', false);
+      window.print();
+    }
   },
   'file.versions': () => openVersionsDialog().catch(() => {}),
   'file.print': () => {
+    syncHeaderFooterFromInputs();
+    syncPrintChrome();
     setAuthStatus('Print / Save as PDF — browser dialog', false);
-    window.print();
+    if (window.EraScenarioDepth) EraScenarioDepth.printDocument();
+    else window.print();
   },
   'file.pageSetup': openPageSetup,
   'file.save': doSave,
+  'file.saveDrive': () => {
+    if (window.EraPaper09 && window.EraPaper09.saveToDrive) {
+      window.EraPaper09.saveToDrive().catch(() => {});
+    } else {
+      setAuthStatus('Hybrid Save to Drive unavailable', true);
+    }
+  },
+  'file.openDrive': () => {
+    if (window.EraPaper09 && window.EraPaper09.openFromDrive) {
+      window.EraPaper09.openFromDrive().catch(() => {});
+    } else {
+      setAuthStatus('Hybrid Open from Drive unavailable', true);
+    }
+  },
   'edit.undo': undoEdit,
   'edit.redo': redoEdit,
   'edit.cut': () => document.execCommand('cut'),
@@ -3428,14 +4745,16 @@ const docsMenuHandlers = {
   },
   'edit.replace': openReplaceDialog,
   'view.printLayout': () => {
-    blocksEl && blocksEl.classList.add('era-doc-page');
-    setAuthStatus('Print layout', false);
+    togglePrintLayout();
   },
   'view.wordCount': openWordCountDialog,
   'view.suggest': () => {
     if (!docId) {
       setAuthStatus('Open a document first', true);
       return;
+    }
+    if (document.body.classList.contains('era-solo')) {
+      setAuthStatus('Solo: suggesting is local to this file (no tenant sync)', false);
     }
     docState.track_changes = !docState.track_changes;
     const chk = document.getElementById('trackChangesChk');
@@ -3477,6 +4796,7 @@ const docsMenuHandlers = {
   'insert.toc': insertTocBlock,
   'insert.bookmark': insertBookmarkBlock,
   'edit.gotoBookmark': goToBookmark,
+  'edit.goto': () => goToDialog().catch(() => {}),
   'format.bold': () => toggleMark('bold'),
   'format.italic': () => toggleMark('italic'),
   'format.underline': () => toggleMark('underline'),
@@ -3571,9 +4891,9 @@ const docsMenuHandlers = {
   'format.h4': () => applyStyle('h4'),
   'format.h5': () => applyStyle('h5'),
   'format.h6': () => applyStyle('h6'),
-  'edit.formatPainter': armFormatPainter,
+  'edit.formatPainter': () => armFormatPainter('once'),
   'view.showMarks': toggleShowMarks,
-  'insert.symbol': insertSymbol,
+  'insert.symbol': () => insertSymbol().catch(() => {}),
   'insert.hr': insertHorizontalLine,
   'format.super': () => toggleScript('super'),
   'format.sub': () => toggleScript('sub'),
@@ -3628,10 +4948,16 @@ const docsMenuHandlers = {
       title: 'About ERA Documents',
       message:
         'ERA Documents — collaborative editing in your contour (not Microsoft Word).\n\n' +
+        '• Collaboration: ADR-0028 Class ' +
+        (isSoloMode() ? 'C (Solo single-writer)' : 'B (fan-out last-write lab)') +
+        '\n' +
         '• Co-edit via Workspace; snapshots go to Drive\n' +
-        '• Section breaks are in-flow markers; columns are page layout (not Word sections)\n' +
-        '• Block numbers (View) number blocks, not wrapped visual lines\n' +
-        '• Spelling is a light dictionary pass — not full proofing',
+        '• Section / column breaks are markers; columns are whole-doc CSS (not Word sections)\n' +
+        '• Footnotes/endnotes are in-flow notes (not page-foot / end-of-doc engine)\n' +
+        '• Print layout = CSS page frames; PDF = engine export / Print → Save as PDF\n' +
+        '• Sign = LocalDev Ed25519 lab (ADR-0030) — not CryptoPro\n' +
+        '• Spelling = offline wordlists (en/ru/az) — not Hunspell / Grammar Editor\n' +
+        '• Block numbers (View) number blocks, not wrapped visual lines',
       okLabel: 'OK',
       cancelLabel: 'Close',
     });
@@ -3644,6 +4970,10 @@ if (window.EraOfficeMenubar) {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && formatPainterClip) {
+    clearFormatPainter();
+    setAuthStatus('Format Painter cancelled', false);
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
     e.preventDefault();
     undoEdit();
@@ -3651,6 +4981,32 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
     e.preventDefault();
     redoEdit();
+  }
+  if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
+    e.preventDefault();
+    const sel = document.getElementById('zoomSelect');
+    if (sel) {
+      const opts = Array.from(sel.options).map((o) => parseInt(o.value, 10));
+      const cur = parseInt(sel.value, 10) || 100;
+      const next = opts.find((v) => v > cur) || opts[opts.length - 1];
+      applyZoom(next);
+    }
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === '-') {
+    e.preventDefault();
+    const sel = document.getElementById('zoomSelect');
+    if (sel) {
+      const opts = Array.from(sel.options).map((o) => parseInt(o.value, 10));
+      const cur = parseInt(sel.value, 10) || 100;
+      let next = opts[0];
+      for (let i = opts.length - 1; i >= 0; i--) {
+        if (opts[i] < cur) {
+          next = opts[i];
+          break;
+        }
+      }
+      applyZoom(next);
+    }
   }
 });
 

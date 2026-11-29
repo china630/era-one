@@ -1,0 +1,50 @@
+{
+  "format": "erad",
+  "blocks": [
+    {
+      "id": "a1",
+      "block_type": "heading",
+      "heading_level": 1,
+      "align": "center",
+      "inlines": [{ "text": "АКТ", "bold": true }]
+    },
+    {
+      "id": "a2",
+      "block_type": "paragraph",
+      "align": "center",
+      "inlines": [{ "text": "выполненных работ (оказанных услуг)", "italic": true }]
+    },
+    {
+      "id": "a3",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "г. _____________                                    «____» ____________ 20__ г." }]
+    },
+    {
+      "id": "a4",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "Мы, нижеподписавшиеся, составили настоящий акт о том, что [исполнитель] выполнил, а [заказчик] принял следующие работы:" }]
+    },
+    {
+      "id": "a5",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "1. [наименование работы] — [объём / сумма]." }]
+    },
+    {
+      "id": "a6",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "Претензий по объёму и качеству не имеется." }]
+    },
+    {
+      "id": "a7",
+      "block_type": "paragraph",
+      "align": "left",
+      "inlines": [{ "text": "Заказчик _____________          Исполнитель _____________" }]
+    }
+  ],
+  "comments": [],
+  "page": { "size": "a4", "orientation": "portrait", "margins_mm": 20 }
+}

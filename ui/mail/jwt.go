@@ -24,7 +24,7 @@ func ValidateToken(tokenStr string, secret []byte) (*TokenClaims, error) {
 			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
 		}
 		return secret, nil
-	}, jwt.WithValidMethods([]string{"HS256"}))
+	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +35,9 @@ func ValidateToken(tokenStr string, secret []byte) (*TokenClaims, error) {
 	if !ok {
 		return nil, fmt.Errorf("jwt: invalid claims")
 	}
-	if exp, err := claims.GetExpirationTime(); err == nil && exp != nil && time.Now().After(exp.Time) {
+	if exp, err := claims.GetExpirationTime(); err != nil || exp == nil {
+		return nil, fmt.Errorf("jwt: missing exp")
+	} else if time.Now().After(exp.Time) {
 		return nil, fmt.Errorf("jwt: expired")
 	}
 	email, _ := claims["email"].(string)

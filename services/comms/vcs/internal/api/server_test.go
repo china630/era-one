@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -115,5 +116,28 @@ func TestVCSJWTTenantBinding(t *testing.T) {
 	}
 	if room.TenantID != "tenant-a" {
 		t.Fatalf("tenant got %q want tenant-a", room.TenantID)
+	}
+}
+
+func TestVCSHealthzStubWhenNoLiveKit(t *testing.T) {
+	os.Unsetenv("ERA_LIVEKIT_URL")
+	mux := vcsMux()
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("healthz %d", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["mode"] != "stub" {
+		t.Fatalf("mode=%v", body["mode"])
+	}
+	if body["livekit_configured"] != false {
+		t.Fatalf("livekit_configured=%v", body["livekit_configured"])
+	}
+	if _, ok := body["stub_reason"].(string); !ok || body["stub_reason"] == "" {
+		t.Fatalf("stub_reason=%v", body["stub_reason"])
 	}
 }

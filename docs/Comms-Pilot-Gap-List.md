@@ -126,7 +126,7 @@ Field Outlook/iOS Pilot-ready — ⏸ until RT-09 / partner.
 | ID | Задача | Сейчас | Критерий |
 |----|--------|--------|----------|
 | GAP-P1-01 | Real IMAP sync client | [x] lab IMAP when Address+vault; stub items_ok=0 | Реальный FETCH с внешнего IMAP |
-| GAP-P1-02 | Credential vault | [~] lab `vault://` → `ERA_CONNECT_SECRET_*` (env) | TPM/keystore ref, не plaintext (field) |
+| GAP-P1-02 | Credential vault | [x] lab Vault interface (`env` + `tpm`→ErrUnsupported); field TPM ⏸ | TPM/keystore attestation (field) |
 | GAP-P1-03 | Autodiscover Connect field | golden only; field open | Outlook → external server через Connect |
 | GAP-P1-04 | Edition `exists: true` | [x] exists true; status **mvp** 2026-07-30 | licensegate + pricing |
 
@@ -134,12 +134,12 @@ Field Outlook/iOS Pilot-ready — ⏸ until RT-09 / partner.
 
 | ID | Задача | Сейчас | Критерий |
 |----|--------|--------|----------|
-| GAP-P1-10 | Network IMAP importer | `ImportMailbox` читает файл | RFC3501 client → mail store |
-| GAP-P1-11 | Write path в mail-core | нет | Imported message в ящике через IMAP |
-| GAP-P1-12 | EWS calendar → ERA store | stub | AC-MIG-2 field |
-| GAP-P1-13 | PST/MBOX production path | smoke | AC-MIG-3 на реальном архиве |
-| GAP-P1-14 | Idempotent delta | тест на mock | Re-run без дублей на field corpus |
-| GAP-P1-15 | CH migration_job audit | partial | AC-MIG-4 rows в field |
+| GAP-P1-10 | Network IMAP importer | [x] lab `ImportNetwork` + worker mock target | RFC3501 client → mail store field |
+| GAP-P1-11 | Write path в mail-core | [x] lab worker→`target.Writer`; field UID via IMAP ⏸ | Imported message в ящике через IMAP |
+| GAP-P1-12 | EWS calendar → ERA store | [~] stub label `WriteStatus()`; ICS parse lab | AC-MIG-2 field |
+| GAP-P1-13 | PST/MBOX production path | [~] mbox smoke unit | AC-MIG-3 на реальном архиве |
+| GAP-P1-14 | Idempotent delta | [x] lab `TestDeltaModeNoDupes` | Re-run без дублей на field corpus |
+| GAP-P1-15 | CH migration_job audit | [x] lab memory + CH writer; unit audit | AC-MIG-4 rows в field |
 
 ---
 
@@ -149,12 +149,12 @@ Field Outlook/iOS Pilot-ready — ⏸ until RT-09 / partner.
 
 | ID | Компонент | Сейчас | До «реального» edition |
 |----|-----------|--------|----------------------|
-| GAP-P2-01 | ERA Chat | [~] JSON persist `ERA_CHAT_DATA_DIR` | Matrix-layout homeserver или эквивалент |
-| GAP-P2-02 | ERA Conference | [~] `FromEnv` LiveKit HTTP / Stub | LiveKit on-prem + real tokens field |
-| GAP-P2-03 | ERA Comms AI | [~] Ollama FromEnv + Heuristic fallback | Bundled model + field LLM smoke |
+| GAP-P2-01 | ERA Chat | [x] lab PG-lite + healthz stub fields | Matrix-layout homeserver или эквивалент |
+| GAP-P2-02 | ERA Conference | [x] lab healthz stub/livekit + token mint | LiveKit on-prem + real tokens field |
+| GAP-P2-03 | ERA Comms AI | [x] lab Ollama FromEnv + heuristic; `cloud_http:false` | Bundled model + field LLM smoke |
 | GAP-P2-04 | ActiveSync | [~] subset lab + [`PRD-ActiveSync-Subset.md`](products/PRD-ActiveSync-Subset.md) | Field iOS/Android parity |
-| GAP-P2-05 | 60k scale field | [~] quick 500 PASS | `loadgen-mailboxes -mailboxes 60000` на sizing-host |
-| GAP-P2-06 | HA / multi-node | [~] [`Comms-HA-Notes.md`](Comms-HA-Notes.md) | Kafka RF, mail replication field |
+| GAP-P2-05 | 60k scale field | [x] lab `run-comms-scale-60k.ps1` quick; `-Full60k` path | `loadgen-mailboxes -mailboxes 60000` на sizing-host |
+| GAP-P2-06 | HA / multi-node | [x] lab notes + compose profile comment | Kafka RF, mail replication field |
 
 ---
 

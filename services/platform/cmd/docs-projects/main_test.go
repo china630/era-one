@@ -24,13 +24,60 @@ func TestProjectsWithoutJWT401(t *testing.T) {
 	}
 }
 
+func TestProjectsWithExpiredJWT401(t *testing.T) {
+	s := &server{
+		store:     newMemStore(),
+		jwtSecret: []byte("test-secret"),
+		licenseOK: true,
+	}
+	tok := mustJWT(t, "test-secret", "t1", "u1", 1_600_000_000)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/tasks", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rr := httptest.NewRecorder()
+	newMux(s).ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401 expired, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestProjectsWithInvalidJWT401(t *testing.T) {
+	s := &server{
+		store:     newMemStore(),
+		jwtSecret: []byte("test-secret"),
+		licenseOK: true,
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/tasks", nil)
+	req.Header.Set("Authorization", "Bearer not-a-jwt")
+	rr := httptest.NewRecorder()
+	newMux(s).ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401 invalid, got %d", rr.Code)
+	}
+}
+
+func TestProjectsEmptyJWTSecret401(t *testing.T) {
+	s := &server{
+		store:     newMemStore(),
+		jwtSecret: nil,
+		licenseOK: true,
+	}
+	tok := mustJWT(t, "test-secret", "t1", "u1", 4102444800)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/tasks", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rr := httptest.NewRecorder()
+	newMux(s).ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("want 401 empty secret, got %d", rr.Code)
+	}
+}
+
 func TestProjectsWithoutLicense403(t *testing.T) {
 	s := &server{
 		store:     newMemStore(),
 		jwtSecret: []byte("test-secret"),
 		licenseOK: false,
 	}
-	tok := mustJWT(t, "test-secret", "t1", "u1")
+	tok := mustJWT(t, "test-secret", "t1", "u1", 4102444800)
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/tasks", nil)
 	req.Header.Set("Authorization", "Bearer "+tok)
 	rr := httptest.NewRecorder()
@@ -46,7 +93,7 @@ func TestProjectsCreateWithDeepLink(t *testing.T) {
 		jwtSecret: []byte("test-secret"),
 		licenseOK: true,
 	}
-	tok := mustJWT(t, "test-secret", "t1", "u1")
+	tok := mustJWT(t, "test-secret", "t1", "u1", 4102444800)
 	body := `{"title":"Write brief","board":"backlog","drive_object_id":"drv-obj-1","assignee":"alice","due_date":"2026-08-01","labels":["design","p0"],"checklist":[{"id":"c1","text":"Draft outline","done":false},{"id":"c2","text":"Review","done":true}]}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/tasks", strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+tok)
@@ -80,7 +127,7 @@ func TestProjectsPriorityAndSortKey(t *testing.T) {
 		jwtSecret: []byte("test-secret"),
 		licenseOK: true,
 	}
-	tok := mustJWT(t, "test-secret", "t1", "u1")
+	tok := mustJWT(t, "test-secret", "t1", "u1", 4102444800)
 	body := `{"title":"Urgent","board":"todo","priority":"p0","sort_key":10,"assignee":"bob"}`
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/tasks", strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+tok)
@@ -117,7 +164,7 @@ func TestProjectsBoardRename(t *testing.T) {
 		jwtSecret: []byte("test-secret"),
 		licenseOK: true,
 	}
-	tok := mustJWT(t, "test-secret", "t1", "u1")
+	tok := mustJWT(t, "test-secret", "t1", "u1", 4102444800)
 	req := httptest.NewRequest(http.MethodPut, "/api/v1/projects/board", strings.NewReader(`{"name":"Sprint 12"}`))
 	req.Header.Set("Authorization", "Bearer "+tok)
 	req.Header.Set("Content-Type", "application/json")
@@ -145,7 +192,7 @@ func TestProjectsDeleteTask(t *testing.T) {
 		jwtSecret: []byte("test-secret"),
 		licenseOK: true,
 	}
-	tok := mustJWT(t, "test-secret", "t1", "u1")
+	tok := mustJWT(t, "test-secret", "t1", "u1", 4102444800)
 	_ = s.store.put(nil, task{ID: "task-del", Title: "X", Board: "todo", TenantID: "t1"})
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/projects/tasks/task-del", nil)
 	req.Header.Set("Authorization", "Bearer "+tok)
@@ -162,10 +209,47 @@ func TestProjectsDeleteTask(t *testing.T) {
 
 func TestLicenseFailClosedInProduction(t *testing.T) {
 	t.Setenv("ERA_PRODUCTION", "1")
+	t.Setenv("ERA_PROJECTS_DEV", "")
 	t.Setenv("ERA_OFFICE_DEV", "")
 	t.Setenv("ERA_LICENSE_OFFICE_PROJECTS", "")
 	if licenseFromEnv() {
 		t.Fatal("expected fail-closed without ERA_LICENSE_OFFICE_PROJECTS")
+	}
+}
+
+func TestLicenseDeniedInProductionIgnoresProjectsDev(t *testing.T) {
+	t.Setenv("ERA_PRODUCTION", "1")
+	t.Setenv("ERA_PROJECTS_DEV", "1")
+	t.Setenv("ERA_LICENSE_OFFICE_PROJECTS", "")
+	if licenseFromEnv() {
+		t.Fatal("ERA_PROJECTS_DEV must not bypass license in production")
+	}
+}
+
+func TestProjectsDevAllowsLicenseInLab(t *testing.T) {
+	t.Setenv("ERA_PRODUCTION", "")
+	t.Setenv("ERA_LICENSE_STRICT", "")
+	t.Setenv("ERA_ENV", "")
+	t.Setenv("ERA_LICENSE_OFFICE_PROJECTS", "")
+	t.Setenv("ERA_PROJECTS_DEV", "1")
+	if !licenseFromEnv() {
+		t.Fatal("expected ERA_PROJECTS_DEV to enable lab license")
+	}
+}
+
+func TestJwtSecretEmptyInProductionWhenDefault(t *testing.T) {
+	t.Setenv("ERA_PRODUCTION", "1")
+	t.Setenv("ERA_IDENTITY_JWT_SECRET", devJWTSecret)
+	if got := jwtSecretFromEnv(); len(got) != 0 {
+		t.Fatalf("want empty secret in production with default, got %q", got)
+	}
+}
+
+func TestJwtSecretOkInProductionWhenSet(t *testing.T) {
+	t.Setenv("ERA_PRODUCTION", "1")
+	t.Setenv("ERA_IDENTITY_JWT_SECRET", "prod-hmac-secret")
+	if got := string(jwtSecretFromEnv()); got != "prod-hmac-secret" {
+		t.Fatalf("got %q", got)
 	}
 }
 
@@ -178,7 +262,7 @@ func TestErajCreateFlushReopenSameID(t *testing.T) {
 		drive:     drv,
 		eraj:      newErajSessionCache(),
 	}
-	tok := mustJWT(t, "test-secret", "t1", "u1")
+	tok := mustJWT(t, "test-secret", "t1", "u1", 4102444800)
 	mux := newMux(s)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects", strings.NewReader(`{"name":"Sprint.eraj"}`))
@@ -240,11 +324,12 @@ func TestUniqueErajNames(t *testing.T) {
 	}
 }
 
-func mustJWT(t *testing.T, secret, tenant, sub string) string {
+func mustJWT(t *testing.T, secret, tenant, sub string, exp int64) string {
 	t.Helper()
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"tenant_id": tenant,
 		"sub":       sub,
+		"exp":       exp,
 	})
 	s, err := tok.SignedString([]byte(secret))
 	if err != nil {

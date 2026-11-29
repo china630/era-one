@@ -6,7 +6,7 @@ use std::time::Duration;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::IntoResponse;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::{SinkExt, StreamExt};
@@ -136,18 +136,29 @@ pub struct SessionStore {
 pub struct Health {
     pub status: &'static str,
     pub service: &'static str,
+    /// Honesty label for co-edit (AC-T4): fan-out / last-write lab — not Excel OT.
+    pub sync_mode: &'static str,
 }
+
+/// Response header + WS hello — co-edit honesty (AC-T4 / ADR-0028 Class A).
+pub const SYNC_MODE: &str = "fan-out-last-write-lab";
+pub const SYNC_CLASS: &str = "A";
 
 #[derive(Deserialize)]
 pub struct CreateReq {
     pub tenant_id: Option<String>,
     pub user_id: Option<String>,
     pub name: Option<String>,
+    /// Optional seed sheet (templates / New from template).
+    #[serde(default)]
+    pub sheet: Option<EratSheet>,
 }
 
 #[derive(Serialize)]
 pub struct CreateResp {
     pub drive_object_id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -175,6 +186,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/tables/:id", get(get_table))
         .route("/api/v1/tables/:id/export/xlsx", post(export_table))
         .route("/api/v1/tables/:id/export/ods", post(export_table_ods))
+        .route("/api/v1/tables/:id/export/pdf", post(export_table_pdf))
         .route("/api/v1/tables/:id/sync", get(sync_ws))
         .with_state(state)
 }
@@ -183,6 +195,7 @@ async fn healthz() -> Json<Health> {
     Json(Health {
         status: "ok",
         service: "era-tables-engine",
+        sync_mode: SYNC_MODE,
     })
 }
 
@@ -200,8 +213,9 @@ async fn create_table(
     }
     let p = require_principal(&state, &headers)?;
     let name = req.name.unwrap_or_else(|| "sheet.erat".into());
-    let mut sheet = EratSheet::empty();
+    let mut sheet = req.sheet.unwrap_or_else(EratSheet::empty);
     sheet.name = name.clone();
+    sheet.normalize_tabs();
     recalc(&mut sheet);
     let json = serde_json::to_vec(&sheet).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let id = state
@@ -220,6 +234,7 @@ async fn create_table(
     }
     Ok(Json(CreateResp {
         drive_object_id: id,
+        warnings: vec![],
     }))
 }
 
@@ -259,6 +274,10 @@ async fn import_table(
     }
     Ok(Json(CreateResp {
         drive_object_id: id,
+        warnings: vec![
+            "Excel import is best-effort; pivots, macros, charts, and some formats may be simplified."
+                .into(),
+        ],
     }))
 }
 
@@ -296,6 +315,9 @@ async fn import_table_ods(
     }
     Ok(Json(CreateResp {
         drive_object_id: id,
+        warnings: vec![
+            "ODS import is best-effort; advanced spreadsheet features may be simplified.".into(),
+        ],
     }))
 }
 
@@ -395,11 +417,70 @@ async fn export_table_ods(
     ))
 }
 
+async fn export_table_pdf(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, StatusCode> {
+    if !state.license_ok {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let p = require_principal(&state, &headers)?;
+    let sheet = {
+        let store = state.sessions.lock().await;
+        if let Some(tid) = store.tenants.get(&id) {
+            if tid != &p.tenant_id {
+                return Err(StatusCode::FORBIDDEN);
+            }
+        }
+        store.sheets.get(&id).cloned()
+    };
+    let sheet = match sheet {
+        Some(s) => s,
+        None => {
+            let json = state
+                .storage
+                .get_json(&p.tenant_id, &p.user_id, &id)
+                .await
+                .map_err(|_| StatusCode::NOT_FOUND)?;
+            let mut s: EratSheet =
+                serde_json::from_str(&json).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            recalc(&mut s);
+            s
+        }
+    };
+    let bytes = era_tables_core::export_sheet_pdf(&sheet)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, "application/pdf"),
+            (
+                axum::http::header::CONTENT_DISPOSITION,
+                "attachment; filename=\"export.pdf\"",
+            ),
+        ],
+        bytes,
+    ))
+}
+
+fn table_json_response(sheet: EratSheet) -> Response {
+    let mut resp = Json(sheet).into_response();
+    resp.headers_mut().insert(
+        axum::http::header::HeaderName::from_static("x-era-tables-sync-mode"),
+        axum::http::HeaderValue::from_static(SYNC_MODE),
+    );
+    resp.headers_mut().insert(
+        axum::http::header::HeaderName::from_static("x-era-tables-sync-class"),
+        axum::http::HeaderValue::from_static(SYNC_CLASS),
+    );
+    resp
+}
+
 async fn get_table(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<String>,
-) -> Result<Json<EratSheet>, StatusCode> {
+) -> Result<Response, StatusCode> {
     if !state.license_ok {
         return Err(StatusCode::FORBIDDEN);
     }
@@ -415,7 +496,7 @@ async fn get_table(
             }
         }
         if let Some(sheet) = store.sheets.get(&id) {
-            return Ok(Json(sheet.clone()));
+            return Ok(table_json_response(sheet.clone()));
         }
     }
     // AC-T1 reopen: load from Drive when session miss
@@ -437,7 +518,7 @@ async fn get_table(
         store.sheets.insert(id.clone(), sheet.clone());
         store.logs.entry(id).or_default();
     }
-    Ok(Json(sheet))
+    Ok(table_json_response(sheet))
 }
 
 async fn sync_ws(
@@ -552,6 +633,16 @@ async fn handle_sync(
     });
 
     let peers = state.presence.join(&id, &conn_id, &user_id).await;
+    let _ = out_tx.send(Message::Text(
+        serde_json::json!({
+            "type": "sync_mode",
+            "mode": SYNC_MODE,
+            "sync_class": SYNC_CLASS,
+            "note": "WS fan-out / last-write lab — not Excel OT/CRDT (ADR-0028 Class A)"
+        })
+        .to_string()
+        .into(),
+    ));
     if let Ok(roster) = serde_json::to_string(&serde_json::json!({
         "type": "presence",
         "peers": peers,

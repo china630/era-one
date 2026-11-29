@@ -71,6 +71,8 @@ func (s *Server) Routes() http.Handler {
 		{"/ui/assets/", "/ui/control/"},
 		{"/ui/events", "/ui/control/"},
 		{"/ui/events/", "/ui/control/"},
+		{"/ui/portal", "/ui/control/"},
+		{"/ui/portal/", "/ui/control/"},
 	} {
 		from, to := redir.from, redir.to
 		mux.HandleFunc(from, func(w http.ResponseWriter, r *http.Request) {
@@ -79,10 +81,6 @@ func (s *Server) Routes() http.Handler {
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" || r.URL.Path == "/ui" || r.URL.Path == "/ui/" {
-			http.Redirect(w, r, "/ui/control/", http.StatusFound)
-			return
-		}
-		if r.URL.Path == "/ui/portal" || r.URL.Path == "/ui/portal/" {
 			http.Redirect(w, r, "/ui/control/", http.StatusFound)
 			return
 		}
@@ -105,6 +103,11 @@ func (s *Server) handlePolicy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	role := rbac.FromRequest(r)
+	if !rbac.CanReadCases(role) && !rbac.IsTrustedAgent(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	writeJSON(w, http.StatusOK, s.Store.Policy())
 }
 
@@ -120,6 +123,12 @@ type registerReq struct {
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	role := rbac.FromRequest(r)
+	// Trusted agents, or lab analysts/admins (TrustDev default). Bare RoleAgent / viewers denied.
+	if !rbac.IsTrustedAgent(r) && !rbac.CanWriteCases(role) {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	var req registerReq
@@ -140,6 +149,11 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAssets(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	role := rbac.FromRequest(r)
+	if !rbac.CanReadCases(role) && !rbac.IsTrustedAgent(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
 	st := s.scopedStore(r)
@@ -213,6 +227,10 @@ func (s *Server) handleCaseSub(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
+		if !rbac.CanReadCases(rbac.FromRequest(r)) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 		d, ok := s.Store.GetCaseDetail(id)
 		if !ok {
 			http.NotFound(w, r)

@@ -1,0 +1,47 @@
+# ERA EOM v1 — Word VBA → Era Docs Object Model (Phase G / ADR-0032)
+version: "1.0"
+product: word
+patterns:
+  - id: thisdocument_content_insertafter
+    fidelity: exact
+    note: 'ThisDocument.Content.InsertAfter s'
+  - id: activedocument_content_insertafter
+    fidelity: approx
+    diagnostic: W_APPROX_OM
+    note: 'ActiveDocument → doc (explicit bind preferred)'
+  - id: selection_text_set
+    fidelity: exact
+    note: 'Selection.Text = s'
+  - id: selection_text_get
+    fidelity: exact
+  - id: thisdocument_range_insertafter
+    fidelity: exact
+    note: 'ThisDocument.Range(a,b).InsertAfter s'
+  - id: content_text_set
+    fidelity: exact
+  - id: content_delete
+    fidelity: exact
+    note: 'Content.Delete → clear'
+  - id: msgbox
+    fidelity: exact
+  - id: document_open
+    fidelity: exact
+    note: 'Document_Open → doc.on("open")'
+  - id: document_close
+    fidelity: exact
+  - id: createobject
+    fidelity: error
+    diagnostic: E_CREATE_OBJECT
+  - id: declare
+    fidelity: error
+    diagnostic: E_WIN32_DECLARE
+eom_surface:
+  - doc.content
+  - doc.selection
+  - doc.range
+  - DocRange.getText
+  - DocRange.setText
+  - DocRange.insertAfter
+  - DocRange.clear
+  - doc.on
+  - ui.msgBox

@@ -92,6 +92,33 @@ pub fn principal_from_headers(headers: &HeaderMap, secret: &[u8]) -> Result<Prin
     })
 }
 
+/// WebSocket principal: Authorization header, else `?access_token=`.
+pub fn principal_from_ws(
+    headers: &HeaderMap,
+    query: Option<&str>,
+    secret: &[u8],
+) -> Result<Principal, StatusCode> {
+    if let Ok(p) = principal_from_headers(headers, secret) {
+        return Ok(p);
+    }
+    if let Some(q) = query {
+        for pair in q.split('&') {
+            let mut kv = pair.splitn(2, '=');
+            if kv.next() == Some("access_token") {
+                if let Some(tok) = kv.next() {
+                    let mut h = HeaderMap::new();
+                    h.insert(
+                        header::AUTHORIZATION,
+                        format!("Bearer {tok}").parse().unwrap(),
+                    );
+                    return principal_from_headers(&h, secret);
+                }
+            }
+        }
+    }
+    Err(StatusCode::UNAUTHORIZED)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

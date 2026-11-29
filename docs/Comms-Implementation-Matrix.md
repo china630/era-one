@@ -1,6 +1,6 @@
 # ERA Communications — Implementation Matrix (evidence-based)
 
-**Дата:** 4 августа 2026 г. (Deepen D0–D4)  
+**Дата:** 4 августа 2026 г. (Deepen D0–D4 · CD-M lab closeout)  
 **Приёмка:** [`Comms-Acceptance-System.md`](products/Comms-Acceptance-System.md)  
 **Готовность продукта:** [`Comms-Product-Readiness-Matrix.md`](Comms-Product-Readiness-Matrix.md)  
 **Deepen:** [`Comms-Deepen-Spec.md`](Comms-Deepen-Spec.md)  
@@ -15,14 +15,14 @@
 | Издание | Disk | Scaffold / Lab | Pilot lab | Pilot field | Edition |
 |---------|------|----------------|-----------|-------------|---------|
 | Mail Server | ✅ | ✅ AuthZ + protocols; core status via ERA_MAIL_CORE_ADDR | [x] staging RT-01…08 | [ ] RT-09 ⏸ | **mvp** |
-| Mail Client webmail | ✅ | ✅ OIDC/BFF + PKCE + Drive attach | [x] RT-05 lab | [ ] | roadmap |
-| Mail Connect | ✅ | ✅ AuthZ + mode=stub / live IMAP | [x] dovecot-lab / unit | [ ] RT-10 | **mvp** |
-| Migration | ✅ | ✅ AuthZ + metrics honesty | [~] | [ ] cutover | **mvp** |
-| Outlook Bridge | ✅ | ✅ AuthZ + upstream_mode | [~] | [ ] | **mvp** |
-| Mail Moderation | ✅ | ✅ admin AuthZ | [~] | ⏸ IceWarp | **mvp** |
-| Chat | ✅ | ✅ AuthZ | [~] | [ ] | **mvp** |
-| Conference | ✅ | ✅ AuthZ + mode | [~] | [ ] | **mvp** |
-| Comms AI | ✅ | ✅ AuthZ + degraded | [~] | [ ] | **mvp** |
+| Mail Client webmail | ✅ | ✅ OIDC/BFF + PKCE + policy JWT + lab banner | [x] RT-05 lab | [ ] | roadmap |
+| Mail Connect | ✅ | ✅ AuthZ + Vault interface + live IMAP | [x] dovecot-lab / unit | [ ] RT-10 | **mvp** |
+| Migration | ✅ | ✅ network IMAP + delta dedup + audit | [x] lab | [ ] cutover | **mvp** |
+| Outlook Bridge | ✅ | ✅ AuthZ + 100MiB limit + upstream_mode | [x] lab | [ ] | **mvp** |
+| Mail Moderation | ✅ | ✅ admin AuthZ + holds UI | [x] lab native | ⏸ IceWarp | **mvp** |
+| Chat | ✅ | ✅ AuthZ + healthz stub contract | [x] lab | [ ] | **mvp** |
+| Conference | ✅ | ✅ AuthZ + livekit/stub healthz | [x] lab | [ ] | **mvp** |
+| Comms AI | ✅ | ✅ AuthZ + heuristic honesty | [x] lab | [ ] | **mvp** |
 
 ---
 
@@ -44,9 +44,9 @@
 
 | Area | Scaffold | Pilot lab | Pilot field | Note |
 |------|----------|-----------|-------------|------|
-| AC-MIG | ✅ | [~] | [ ] | D5 |
-| Bridge | ✅ | [~] | [ ] | D6 |
-| AC-MM | ✅ | [~] | ⏸ | D7 / IceWarp DF |
-| Chat / Conf / AI | ✅ | [~] | [ ] | D8 |
+| AC-MIG | ✅ | [x] | [ ] | CD-M-03…06 lab |
+| Bridge | ✅ | [x] | [ ] | CD-M-09 100MiB |
+| AC-MM | ✅ | [x] | ⏸ | CD-M-10 holds UI |
+| Chat / Conf / AI | ✅ | [x] | [ ] | CD-M-11…13 healthz stubs |
 
 Partner / `ga`: [`reports/comms-rt09-skip.md`](../reports/comms-rt09-skip.md).

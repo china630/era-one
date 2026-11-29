@@ -55,6 +55,8 @@ fn push_run_text(
     italic: bool,
     underline: bool,
     strike: bool,
+    font_family: Option<String>,
+    font_size_pt: Option<u32>,
 ) {
     if text.is_empty() {
         return;
@@ -65,8 +67,8 @@ fn push_run_text(
             && last.underline == underline
             && last.strike == strike
             && last.link_url.is_none()
-            && last.font_family.is_none()
-            && last.font_size_pt.is_none()
+            && last.font_family == font_family
+            && last.font_size_pt == font_size_pt
             && last.color.is_none()
             && last.highlight.is_none()
             && !last.superscript
@@ -83,13 +85,44 @@ fn push_run_text(
         underline,
         strike,
         link_url: None,
-        font_family: None,
-        font_size_pt: None,
+        font_family,
+        font_size_pt,
         color: None,
         highlight: None,
         superscript: false,
         subscript: false,
     });
+}
+
+fn blank_para() -> Block {
+    Block {
+        id: uuid::Uuid::new_v4().to_string(),
+        block_type: BlockType::Paragraph,
+        heading_level: 0,
+        list_type: None,
+        align: TextAlign::Left,
+        line_spacing: None,
+        indent_mm: None,
+        space_before_pt: None,
+        space_after_pt: None,
+        list_level: 0,
+        list_marker: None,
+        list_restart: false,
+        style_name: None,
+        image_url: None,
+        bookmark_name: None,
+        lang: None,
+        box_width_pct: None,
+        image_wrap: None,
+        image_width_pct: None,
+        table_cells: None,
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
+        inlines: Vec::new(),
+    }
 }
 
 fn parse_document_xml(xml: &str) -> Result<EradDocument> {
@@ -108,10 +141,19 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
     let mut italic = false;
     let mut underline = false;
     let mut strike = false;
+    let mut font_family: Option<String> = None;
+    let mut font_size_pt: Option<u32> = None;
     let mut current_block: Option<Block> = None;
     let mut p_style: Option<String> = None;
     let mut list_type: Option<ListType> = None;
     let mut list_level: u32 = 0;
+
+    // Wave F: table import
+    let mut in_tbl = false;
+    let mut in_tc = false;
+    let mut tbl_rows: Vec<Vec<String>> = Vec::new();
+    let mut tbl_row: Vec<String> = Vec::new();
+    let mut tc_text = String::new();
 
     loop {
         match reader.read_event_into(&mut buf) {
@@ -119,31 +161,21 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
                 let name = local_name(e.name().as_ref());
                 if name == b"body" {
                     in_body = true;
-                } else if in_body && name == b"p" {
+                } else if in_body && name == b"tbl" {
+                    in_tbl = true;
+                    tbl_rows.clear();
+                    // Do not set legacy_features_dropped for tables (Wave F mid).
+                } else if in_tbl && name == b"tr" {
+                    tbl_row.clear();
+                } else if in_tbl && name == b"tc" {
+                    in_tc = true;
+                    tc_text.clear();
+                } else if in_body && !in_tbl && name == b"p" {
                     in_p = true;
                     p_style = None;
                     list_type = None;
                     list_level = 0;
-                    current_block = Some(Block {
-                        id: uuid::Uuid::new_v4().to_string(),
-                        block_type: BlockType::Paragraph,
-                        heading_level: 0,
-                        list_type: None,
-                        align: TextAlign::Left,
-                        line_spacing: None,
-                        indent_mm: None,
-                        space_before_pt: None,
-                        space_after_pt: None,
-                        list_level: 0,
-                        list_marker: None,
-                        list_restart: false,
-                        style_name: None,
-                        image_url: None,
-                        bookmark_name: None,
-                        lang: None,
-                        table_cells: None,
-                        inlines: Vec::new(),
-                    });
+                    current_block = Some(blank_para());
                 } else if in_p && name == b"pStyle" {
                     for attr in e.attributes().flatten() {
                         if local_name(attr.key.as_ref()) == b"val" {
@@ -166,12 +198,14 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
                             list_type = Some(ListType::Ordered);
                         }
                     }
-                } else if in_p && name == b"r" {
+                } else if (in_p || in_tc) && name == b"r" {
                     in_r = true;
                     bold = false;
                     italic = false;
                     underline = false;
                     strike = false;
+                    font_family = None;
+                    font_size_pt = None;
                 } else if in_r && name == b"b" {
                     bold = true;
                 } else if in_r && name == b"i" {
@@ -180,55 +214,86 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
                     underline = true;
                 } else if in_r && name == b"strike" {
                     strike = true;
+                } else if in_r && name == b"rFonts" {
+                    for attr in e.attributes().flatten() {
+                        let key = local_name(attr.key.as_ref());
+                        if key == b"ascii" || key == b"hAnsi" || key == b"cs" {
+                            let v = String::from_utf8_lossy(&attr.value).into_owned();
+                            if !v.is_empty() {
+                                font_family = Some(v);
+                                break;
+                            }
+                        }
+                    }
+                } else if in_r && name == b"sz" {
+                    for attr in e.attributes().flatten() {
+                        if local_name(attr.key.as_ref()) == b"val" {
+                            if let Ok(half) = String::from_utf8_lossy(&attr.value).parse::<u32>() {
+                                font_size_pt = Some((half / 2).max(1));
+                            }
+                        }
+                    }
                 } else if in_r && name == b"br" {
                     for attr in e.attributes().flatten() {
-                        if local_name(attr.key.as_ref()) == b"type"
-                            && attr.value.as_ref() == b"page"
-                        {
-                            if let Some(mut block) = current_block.take() {
-                                block.block_type = BlockType::PageBreak;
-                                block.inlines.clear();
+                        if local_name(attr.key.as_ref()) == b"type" {
+                            let v = attr.value.as_ref();
+                            if v == b"page" {
+                                if let Some(mut block) = current_block.take() {
+                                    block.block_type = BlockType::PageBreak;
+                                    block.inlines.clear();
+                                    if !in_tbl {
+                                        doc.blocks.push(block);
+                                    }
+                                }
+                                if !in_tbl {
+                                    current_block = Some(blank_para());
+                                }
+                            } else if v == b"column" && !in_tbl {
+                                let mut block = blank_para();
+                                block.block_type = BlockType::ColumnBreak;
                                 doc.blocks.push(block);
                             }
-                            current_block = Some(Block {
-                                id: uuid::Uuid::new_v4().to_string(),
-                                block_type: BlockType::Paragraph,
-                                heading_level: 0,
-                                list_type: None,
-                                align: TextAlign::Left,
-                                line_spacing: None,
-                                indent_mm: None,
-                                space_before_pt: None,
-                                space_after_pt: None,
-                                list_level: 0,
-                                list_marker: None,
-                                list_restart: false,
-                                style_name: None,
-                                image_url: None,
-                                bookmark_name: None,
-                                lang: None,
-                                table_cells: None,
-                                inlines: Vec::new(),
-                            });
                         }
                     }
                 } else if in_r && name == b"t" {
                     in_t = true;
-                } else if name == b"tbl" || name == b"drawing" {
+                } else if name == b"drawing" {
                     doc.legacy_features_dropped = true;
                 }
             }
             Ok(Event::Text(t)) if in_t => {
-                if let Some(block) = current_block.as_mut() {
-                    let text = t.decode().unwrap_or_default().into_owned();
-                    push_run_text(block, text, bold, italic, underline, strike);
+                let text = t.decode().unwrap_or_default().into_owned();
+                if in_tc {
+                    tc_text.push_str(&text);
+                } else if let Some(block) = current_block.as_mut() {
+                    push_run_text(
+                        block,
+                        text,
+                        bold,
+                        italic,
+                        underline,
+                        strike,
+                        font_family.clone(),
+                        font_size_pt,
+                    );
                 }
             }
             Ok(Event::GeneralRef(r)) if in_t => {
-                if let Some(block) = current_block.as_mut() {
-                    let name = r.decode().unwrap_or_default();
-                    let text = resolve_general_ref(&name);
-                    push_run_text(block, text, bold, italic, underline, strike);
+                let name = r.decode().unwrap_or_default();
+                let text = resolve_general_ref(&name);
+                if in_tc {
+                    tc_text.push_str(&text);
+                } else if let Some(block) = current_block.as_mut() {
+                    push_run_text(
+                        block,
+                        text,
+                        bold,
+                        italic,
+                        underline,
+                        strike,
+                        font_family.clone(),
+                        font_size_pt,
+                    );
                 }
             }
             Ok(Event::End(e)) => {
@@ -237,6 +302,27 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
                     in_t = false;
                 } else if name == b"r" {
                     in_r = false;
+                } else if name == b"tc" && in_tc {
+                    tbl_row.push(tc_text.clone());
+                    tc_text.clear();
+                    in_tc = false;
+                } else if name == b"tr" && in_tbl {
+                    if !tbl_row.is_empty() {
+                        tbl_rows.push(std::mem::take(&mut tbl_row));
+                    }
+                } else if name == b"tbl" && in_tbl {
+                    let mut block = blank_para();
+                    block.block_type = BlockType::Table;
+                    let tsv = tbl_rows
+                        .iter()
+                        .map(|r| r.join("\t"))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    block.table_cells = Some(tbl_rows.clone());
+                    block.inlines = vec![InlineSpan::plain(tsv)];
+                    doc.blocks.push(block);
+                    tbl_rows.clear();
+                    in_tbl = false;
                 } else if name == b"p" && in_p {
                     if let Some(mut block) = current_block.take() {
                         if let Some(style) = p_style.as_deref() {
@@ -266,7 +352,9 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
                         if block.inlines.is_empty() {
                             block.inlines.push(InlineSpan::plain(""));
                         }
-                        doc.blocks.push(block);
+                        if !in_tbl {
+                            doc.blocks.push(block);
+                        }
                     }
                     in_p = false;
                 }
@@ -279,26 +367,9 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
     }
 
     if doc.blocks.is_empty() {
-        doc.blocks.push(Block {
-            id: uuid::Uuid::new_v4().to_string(),
-            block_type: BlockType::Paragraph,
-            heading_level: 0,
-            list_type: None,
-            align: TextAlign::Left,
-            line_spacing: None,
-            indent_mm: None,
-            space_before_pt: None,
-            space_after_pt: None,
-            list_level: 0,
-            list_marker: None,
-            list_restart: false,
-            style_name: None,
-            image_url: None,
-            bookmark_name: None,
-            lang: None,
-            table_cells: None,
-            inlines: vec![InlineSpan::plain("")],
-        });
+        let mut block = blank_para();
+        block.inlines = vec![InlineSpan::plain("")];
+        doc.blocks.push(block);
     }
     Ok(doc)
 }
@@ -401,10 +472,57 @@ mod tests {
     }
 
     #[test]
+    fn import_wave_e_font_family_and_size() {
+        let body = format!(
+            r#"<w:p xmlns:w="{W_NS}"><w:r><w:rPr>
+<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/>
+<w:sz w:val="36"/>
+</w:rPr><w:t>Sized</w:t></w:r></w:p>"#
+        );
+        let docx = fixture_docx(&body).unwrap();
+        let doc = import_docx(&docx).unwrap();
+        let span = &doc.blocks[0].inlines[0];
+        assert_eq!(span.text, "Sized");
+        assert_eq!(span.font_family.as_deref(), Some("Georgia"));
+        assert_eq!(span.font_size_pt, Some(18));
+    }
+
+    #[test]
+    fn import_wave_f_table_cells() {
+        let body = format!(
+            r#"<w:tbl xmlns:w="{W_NS}">
+<w:tr><w:tc><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>B1</w:t></w:r></w:p></w:tc></w:tr>
+<w:tr><w:tc><w:p><w:r><w:t>A2</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>B2</w:t></w:r></w:p></w:tc></w:tr>
+</w:tbl>"#
+        );
+        let docx = fixture_docx(&body).unwrap();
+        let doc = import_docx(&docx).unwrap();
+        assert!(!doc.legacy_features_dropped);
+        assert_eq!(doc.blocks.len(), 1);
+        assert_eq!(doc.blocks[0].block_type, BlockType::Table);
+        let cells = doc.blocks[0].table_cells.as_ref().expect("cells");
+        assert_eq!(
+            cells,
+            &vec![
+                vec!["A1".to_string(), "B1".to_string()],
+                vec!["A2".to_string(), "B2".to_string()]
+            ]
+        );
+    }
+
+    #[test]
     fn fuzz_docx_smoke_random_bytes() {
         for i in 0..64 {
             let data: Vec<u8> = (0..i).map(|b| (b * 17) as u8).collect();
             let _ = import_docx(&data);
         }
+    }
+
+    #[test]
+    fn fuzz_docx_smoke_zip_local_header() {
+        // PK\x03\x04 local file header — common fuzz seed for zip/docx parsers.
+        let mut data = vec![0x50, 0x4b, 0x03, 0x04];
+        data.extend((0..128).map(|b| (b * 13) as u8));
+        let _ = import_docx(&data);
     }
 }

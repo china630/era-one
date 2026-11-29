@@ -75,8 +75,31 @@ jobs:
         working-directory: services/ingest-gateway
         run: golangci-lint run --config "${{ github.workspace }}/.golangci.yml" ./internal/server/... ./internal/pipeline/...
 
-      - name: cargo clippy (era-agent-core)
-        run: cargo clippy -p era-agent-core --all-targets -- -A warnings
+      - name: golangci-lint (control-plane api/rbac)
+        working-directory: services/control-plane
+        run: golangci-lint run --config "${{ github.workspace }}/.golangci.yml" ./internal/api/... ./internal/rbac/...
+
+      - name: golangci-lint (ui/mail BFF)
+        working-directory: ui/mail
+        run: golangci-lint run --config "${{ github.workspace }}/.golangci.yml" ./...
+
+      - name: cargo clippy (era-agent-core + era-license)
+        run: cargo clippy -p era-agent-core -p era-license --all-targets -- -A warnings
+
+  sast-semgrep:
+    name: sast (semgrep ERA rules)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install semgrep
+        run: pip install "semgrep==1.97.0"
+      - name: Semgrep ERA rules (fail on ERROR severity)
+        run: semgrep --config .semgrep --error --verbose
+        # Fail-on-new policy: ERROR rules block; WARNING reported.
+        # Baseline snapshot: reports/security/baseline-2026-08-04.md
 
   vuln:
     name: vuln (govulncheck + cargo-deny)
@@ -103,6 +126,8 @@ jobs:
           (cd services/platform && govulncheck ./licensegate/...)
           (cd services/comms/internal/httpauth && govulncheck ./...)
           (cd services/ingest-gateway && govulncheck ./internal/server/... ./internal/pipeline/...)
+          (cd services/control-plane && govulncheck ./internal/api/... ./internal/rbac/...)
+          (cd ui/mail && govulncheck ./...)
 
       - name: cargo deny advisories
         # Linux is case-sensitive; config must be deny.toml (not Deny.toml).
@@ -199,6 +224,22 @@ jobs:
           cd ../era-agent-core
           cargo test budget_guard::
 
+  office-gov-corpus:
+    name: office (gov corpus + PDF smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Generate gov fixtures + smoke
+        run: |
+          python3 scripts/gen_gov_corpus.py
+          cargo test -p era-docs-core --test gov_corpus --test gov_pdf
+          cargo test -p era-tables-core --test gov_corpus
+          cargo test -p era-pres-core --test gov_corpus
+          cargo test -p era-pres-core pdf_export
+          cargo test -p era-tables-core pdf_export
+
   compose-config:
     name: deploy (compose validate)
     runs-on: ubuntu-latest
@@ -207,6 +248,10 @@ jobs:
 
       - name: Validate prod compose
         run: docker compose -f deploy/docker-compose.prod.yml config --quiet
+
+      - name: Prod compose must not expose oauth2/staging (SEC-004)
+        shell: pwsh
+        run: ./scripts/check-prod-no-staging.ps1
 
   stage10:
     name: stage10 gates (full)

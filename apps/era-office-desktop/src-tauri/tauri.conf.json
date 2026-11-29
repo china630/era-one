@@ -27,8 +27,13 @@
     "icon": ["icons/icon.png", "icons/icon.ico"],
     "resources": ["assets/**/*"],
     "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": false
+      },
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "./windows/hooks.nsh"
       }
     }
   },

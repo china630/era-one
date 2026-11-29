@@ -163,6 +163,28 @@ func TestF_C34_ResourceBudget(t *testing.T) {
 	}
 }
 
+func TestCommsAIHealthzHonesty(t *testing.T) {
+	gate := licensegate.FromModules([]licensegate.Module{licensegate.ModuleCommsAI})
+	s := NewServer(llm.Heuristic{}, gate, audit.NewRecorder(nil))
+	mux := http.NewServeMux()
+	s.Register(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("healthz %d", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["cloud_http"] != false {
+		t.Fatalf("cloud_http=%v", body["cloud_http"])
+	}
+	if body["degraded"] != true {
+		t.Fatalf("degraded=%v want true for heuristic", body["degraded"])
+	}
+}
+
 func TestCommsAIRBAC(t *testing.T) {
 	t.Setenv("ERA_COMMS_AI_DEV", "")
 	t.Setenv("ERA_MAIL_DEV", "")

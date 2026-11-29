@@ -129,3 +129,66 @@ func TestRerunDedup(t *testing.T) {
 		t.Fatalf("expected 2 new items got %d", newItems)
 	}
 }
+
+func TestDeltaModeNoDupes(t *testing.T) {
+	raw := []byte("From: a@test.local\r\nSubject: once\r\n\r\nhello\r\n")
+	addr, stop, err := imapclient.StartTestServer(map[string][]byte{"1": raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	imapclient.WaitReady()
+
+	host, portStr, _ := strings.Cut(addr, ":")
+	var port int
+	for _, ch := range portStr {
+		port = port*10 + int(ch-'0')
+	}
+	t.Setenv("ERA_TEST_IMAP_PASS", "testpass")
+
+	store := jobs.NewStore()
+	rec := audit.NewRecorder()
+	r := &Runner{Jobs: store, Audit: rec}
+	cfg := JobRequest{
+		Source:  "generic-imap",
+		Mailbox: "user@test.local",
+		SourceIMAP: imap.NetworkConfig{
+			Host: host, Port: port, Username: "testuser",
+			PasswordRef: "env:ERA_TEST_IMAP_PASS",
+		},
+		Folder: "INBOX",
+		Mode:   "delta",
+	}
+
+	runOnce := func() int {
+		mock := &MockTarget{}
+		cfg.Target = mock
+		j, err := r.Start(context.Background(), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitJobDone(t, store, j.ID)
+		return len(mock.Written)
+	}
+
+	first := runOnce()
+	second := runOnce()
+	if first != 1 {
+		t.Fatalf("first run want 1 written, got %d", first)
+	}
+	if second != 0 {
+		t.Fatalf("delta re-run must skip seen UIDs, got %d written", second)
+	}
+}
+
+func TestMigrationAuditJobDone(t *testing.T) {
+	rec := audit.NewRecorder()
+	rec.Record(audit.Event{JobID: "j1", Action: "MIGRATION_JOB_DONE", Mailbox: "u@test.local"})
+	if rec.Count() != 1 {
+		t.Fatalf("audit count %d", rec.Count())
+	}
+	evs := rec.Events()
+	if evs[0].Action != "MIGRATION_JOB_DONE" {
+		t.Fatalf("got %+v", evs[0])
+	}
+}

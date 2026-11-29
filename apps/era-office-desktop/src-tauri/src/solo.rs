@@ -4,12 +4,12 @@
 use std::path::{Path, PathBuf};
 
 use era_docs_core::canonical::to_canonical_json;
-use era_docs_core::convert::{export_docx, import_docx};
+use era_docs_core::convert::{export_docx, import_docx, import_odt, looks_like_odt};
 use era_docs_core::model::EradDocument;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::license::{self, LicenseMode, LicenseStatus, DEMO_BLOCK_CAP};
+use crate::license::{self, LicenseStatus};
 
 #[derive(Debug, Error)]
 pub enum SoloError {
@@ -21,8 +21,8 @@ pub enum SoloError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Any(#[from] anyhow::Error),
-    #[error("demo limit: document has {blocks} blocks (cap {cap}); activate license to save")]
-    DemoLimit { blocks: usize, cap: usize },
+    #[error("preview expired; activate an ERA1 license to save")]
+    PreviewExpired,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,7 +49,7 @@ impl Default for SoloState {
             path: None,
             doc: EradDocument::empty(),
             dirty: false,
-            license_token: std::env::var("ERA_SOLO_LICENSE").ok().filter(|s| !s.is_empty()),
+            license_token: license::resolve_stored_token(),
             title: "Untitled.erad".into(),
         }
     }
@@ -91,19 +91,20 @@ impl SoloState {
             .to_ascii_lowercase();
         self.doc = match ext.as_str() {
             "docx" => import_docx(&bytes)?,
+            "odt" => import_odt(&bytes)?,
             "erad" | "json" | "" => serde_json::from_slice(&bytes)?,
             other => {
                 return Err(SoloError::Msg(format!(
-                    "unsupported extension .{other}; use .erad or .docx"
+                    "unsupported extension .{other}; use .erad, .docx, or .odt"
                 )));
             }
         };
-        self.path = if ext == "docx" {
+        self.path = if ext == "docx" || ext == "odt" {
             None // import → Save As .erad
         } else {
             Some(path.to_path_buf())
         };
-        self.dirty = ext == "docx";
+        self.dirty = ext == "docx" || ext == "odt";
         if let Some(name) = path.file_name() {
             self.title = name.to_string_lossy().into_owned();
         }
@@ -111,7 +112,11 @@ impl SoloState {
     }
 
     pub fn import_docx_bytes(&mut self, bytes: &[u8]) -> Result<(), SoloError> {
-        self.doc = import_docx(bytes)?;
+        self.doc = if looks_like_odt(bytes) {
+            import_odt(bytes)?
+        } else {
+            import_docx(bytes)?
+        };
         self.path = None;
         self.dirty = true;
         Ok(())
@@ -119,17 +124,10 @@ impl SoloState {
 
     fn assert_can_save(&self) -> Result<(), SoloError> {
         let st = self.license_status();
-        if st.mode == LicenseMode::Licensed {
+        if st.can_save {
             return Ok(());
         }
-        let n = self.doc.blocks.len();
-        if n > DEMO_BLOCK_CAP {
-            return Err(SoloError::DemoLimit {
-                blocks: n,
-                cap: DEMO_BLOCK_CAP,
-            });
-        }
-        Ok(())
+        Err(SoloError::PreviewExpired)
     }
 
     pub fn save_to(&mut self, path: &Path) -> Result<(), SoloError> {
@@ -166,13 +164,14 @@ impl SoloState {
 
     pub fn set_license_token(&mut self, token: Option<String>) {
         self.license_token = token.filter(|s| !s.is_empty());
+        let _ = license::save_token_file(self.license_token.as_deref());
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::license::{mint_test_token, MODULE_SOLO, DEMO_BLOCK_CAP};
+    use crate::license::{self, mint_test_token, MODULE_SOLO};
     use era_docs_core::model::Block;
 
     fn fat_doc(n: usize) -> EradDocument {
@@ -186,37 +185,58 @@ mod tests {
 
     #[test]
     fn erad_roundtrip_path() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("memo.erad");
-        let mut s = SoloState::default();
-        s.doc = fat_doc(2);
-        s.save_to(&path).unwrap();
-        let mut s2 = SoloState::default();
-        s2.open_path(&path).unwrap();
-        assert_eq!(s2.doc.blocks.len(), 2);
-        assert_eq!(s2.path.as_ref().unwrap(), &path);
+        crate::license::with_test_config(|dir| {
+            let path = dir.join("memo.erad");
+            let mut s = SoloState::default();
+            s.doc = fat_doc(2);
+            s.save_to(&path).unwrap();
+            let mut s2 = SoloState::default();
+            s2.open_path(&path).unwrap();
+            assert_eq!(s2.doc.blocks.len(), 2);
+            assert_eq!(s2.path.as_ref().unwrap(), &path);
+        });
     }
 
     #[test]
-    fn demo_blocks_over_cap_blocks_save() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("big.erad");
-        let mut s = SoloState::default();
-        s.doc = fat_doc(DEMO_BLOCK_CAP + 1);
-        let err = s.save_to(&path).unwrap_err();
-        assert!(matches!(err, SoloError::DemoLimit { .. }));
+    fn preview_allows_large_save_without_token() {
+        crate::license::with_test_config(|dir| {
+            let path = dir.join("big.erad");
+            let mut s = SoloState::default();
+            s.set_license_token(None);
+            s.doc = fat_doc(80);
+            s.save_to(&path).unwrap();
+        });
+    }
+
+    #[test]
+    fn expired_preview_blocks_save() {
+        crate::license::with_test_config(|dir| {
+            let old = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs() as i64
+                - (license::PREVIEW_DAYS + 2) * 86_400;
+            std::fs::write(dir.join("preview-started.unix"), old.to_string()).unwrap();
+            let path = dir.join("big.erad");
+            let mut s = SoloState::default();
+            s.set_license_token(None);
+            s.doc = fat_doc(2);
+            let err = s.save_to(&path).unwrap_err();
+            assert!(matches!(err, SoloError::PreviewExpired));
+        });
     }
 
     #[test]
     fn licensed_can_save_over_cap() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("big.erad");
-        let tok = mint_test_token(&[MODULE_SOLO]);
-        let mut s = SoloState::default();
-        s.set_license_token(Some(tok));
-        s.doc = fat_doc(DEMO_BLOCK_CAP + 3);
-        s.save_to(&path).unwrap();
-        assert!(!s.dirty);
+        crate::license::with_test_config(|dir| {
+            let path = dir.join("big.erad");
+            let tok = mint_test_token(&[MODULE_SOLO]);
+            let mut s = SoloState::default();
+            s.set_license_token(Some(tok));
+            s.doc = fat_doc(80);
+            s.save_to(&path).unwrap();
+            assert!(!s.dirty);
+        });
     }
 
     #[test]

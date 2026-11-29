@@ -103,13 +103,13 @@ function Get-O0RequiredFiles {
         'docs/Office-Implementation-Matrix.md',
         'docs/Office-Pilot-Gap-List.md',
         'docs/Office-Pilot-Readiness-Checklist.md',
-        'docs/Office-Stage-O0-Spec.md',
-        'docs/Office-Stage-O1-Spec.md',
-        'docs/Office-Stage-O2-Spec.md',
-        'docs/Office-Stage-O3-Spec.md',
-        'docs/Office-Stage-O4-Spec.md',
-        'docs/Office-Stage-O5-Spec.md',
-        'docs/Office-Stage-OGA-Spec.md',
+        'docs/archive/office-stage/Office-Stage-O0-Spec.md',
+        'docs/archive/office-stage/Office-Stage-O1-Spec.md',
+        'docs/archive/office-stage/Office-Stage-O2-Spec.md',
+        'docs/archive/office-stage/Office-Stage-O3-Spec.md',
+        'docs/archive/office-stage/Office-Stage-O4-Spec.md',
+        'docs/archive/office-stage/Office-Stage-O5-Spec.md',
+        'docs/archive/office-stage/Office-Stage-OGA-Spec.md',
         'scripts/run-office-stage-gate.ps1',
         'proto/era/v1/drive.proto',
         'proto/era/v1/office.proto'
@@ -172,7 +172,7 @@ function Get-StageChecks {
         }
         'O-T-0' {
             return @(
-                @{ Id = 'O-T-0/spec'; Cmd = 'cmd /c "if exist docs\Office-Stage-OT0-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
+                @{ Id = 'O-T-0/spec'; Cmd = 'cmd /c "if exist docs\archive\office-stage\Office-Stage-OT0-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
                 @{ Id = 'O-T-0/tables-vs-excel'; Cmd = 'cmd /c "if exist docs\ERA-Tables-vs-Excel.md (exit /b 0) else (exit /b 1)"'; Required = $true },
                 @{ Id = 'O-T-0/proto'; Cmd = 'powershell -NoProfile -Command "if (Select-String -Path proto/era/v1/office.proto -Pattern ''message EratSheet'' -Quiet) { exit 0 } else { exit 1 }"'; Required = $true },
                 @{ Id = 'O-T-0/golden'; Cmd = 'go test -C gen/go ./era/v1/ -run "EratSheetWire" -count=1'; Required = $true }
@@ -289,10 +289,10 @@ function Get-StageChecks {
         'O-FMT-0' {
             return @(
                 @{ Id = 'O-FMT-0/catalog'; Cmd = 'cmd /c "if exist docs\Office-UI-Controls-Catalog.md (exit /b 0) else (exit /b 1)"'; Required = $true },
-                @{ Id = 'O-FMT-0/spec0'; Cmd = 'cmd /c "if exist docs\Office-Stage-OFMT0-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
-                @{ Id = 'O-FMT-0/spec1'; Cmd = 'cmd /c "if exist docs\Office-Stage-OFMT1-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
-                @{ Id = 'O-FMT-0/spec2'; Cmd = 'cmd /c "if exist docs\Office-Stage-OFMT2-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
-                @{ Id = 'O-FMT-0/spec3'; Cmd = 'cmd /c "if exist docs\Office-Stage-OFMT3-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
+                @{ Id = 'O-FMT-0/spec0'; Cmd = 'cmd /c "if exist docs\archive\office-stage\Office-Stage-OFMT0-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
+                @{ Id = 'O-FMT-0/spec1'; Cmd = 'cmd /c "if exist docs\archive\office-stage\Office-Stage-OFMT1-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
+                @{ Id = 'O-FMT-0/spec2'; Cmd = 'cmd /c "if exist docs\archive\office-stage\Office-Stage-OFMT2-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
+                @{ Id = 'O-FMT-0/spec3'; Cmd = 'cmd /c "if exist docs\archive\office-stage\Office-Stage-OFMT3-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true },
                 @{ Id = 'O-FMT-0/inventory-ids'; Cmd = 'powershell -NoProfile -Command "if ((Select-String -Path docs/Office-UI-Feature-Inventory.md -Pattern ''DOC-FORMAT-PAINTER'' -Quiet) -and (Select-String -Path docs/Office-UI-Feature-Inventory.md -Pattern ''TBL-AVG-MIN-MAX-ROUND'' -Quiet) -and (Select-String -Path docs/Office-UI-Feature-Inventory.md -Pattern ''PRE-DUP-SLIDE'' -Quiet)) { exit 0 } else { exit 1 }"'; Required = $true },
                 @{ Id = 'O-FMT-0/sprint-index'; Cmd = 'powershell -NoProfile -Command "if (Select-String -Path docs/Office-Sprint-Index.md -Pattern ''O-FMT-0'' -Quiet) { exit 0 } else { exit 1 }"'; Required = $true }
             )
@@ -351,7 +351,7 @@ function Get-StageChecks {
             return @(
                 @{ Id = 'O-AC/ws-coedit'; Cmd = 'cargo test -p era-docs-engine --test ws_coedit --quiet'; Required = $true },
                 @{ Id = 'O-AC/mail-docs'; Cmd = 'go test -C ui/mail ./... -run "Documents|EditLink|VerifyIntent" -count=1'; Required = $true },
-                @{ Id = 'O-AC/spec'; Cmd = 'cmd /c "if exist docs\Office-Stage-O-AUTH-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true }
+                @{ Id = 'O-AC/spec'; Cmd = 'cmd /c "if exist docs\archive\office-stage\Office-Stage-O-AUTH-Spec.md (exit /b 0) else (exit /b 1)"'; Required = $true }
             )
         }
         'O-T-H' {

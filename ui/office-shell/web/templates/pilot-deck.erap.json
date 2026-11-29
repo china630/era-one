@@ -1,0 +1,54 @@
+{
+  "format": "erap",
+  "name": "Пилот-дек.erap",
+  "version": 0,
+  "slides": [
+    {
+      "id": "s1",
+      "layout": "title_body",
+      "title_frame": {
+        "blocks": [{
+          "id": "t1",
+          "block_type": "paragraph",
+          "align": "center",
+          "inlines": [{ "text": "ERA Office — пилот", "bold": true }]
+        }]
+      },
+      "body_frame": {
+        "blocks": [{
+          "id": "b1",
+          "block_type": "paragraph",
+          "align": "left",
+          "inlines": [{ "text": "Суверенный контур · Docs · Tables · Presentations" }]
+        }]
+      },
+      "body2_frame": { "blocks": [] },
+      "notes": "Открывающий слайд",
+      "transition": "fade",
+      "animation": ""
+    },
+    {
+      "id": "s2",
+      "layout": "title_body",
+      "title_frame": {
+        "blocks": [{
+          "id": "t2",
+          "block_type": "paragraph",
+          "align": "left",
+          "inlines": [{ "text": "Сценарий показа", "bold": true }]
+        }]
+      },
+      "body_frame": {
+        "blocks": [
+          { "id": "b2a", "block_type": "paragraph", "align": "left", "inlines": [{ "text": "1. Шаблон → правка" }] },
+          { "id": "b2b", "block_type": "paragraph", "align": "left", "inlines": [{ "text": "2. Сохранение / Drive" }] },
+          { "id": "b2c", "block_type": "paragraph", "align": "left", "inlines": [{ "text": "3. PDF / печать" }] }
+        ]
+      },
+      "body2_frame": { "blocks": [] },
+      "notes": "",
+      "transition": "",
+      "animation": "appear"
+    }
+  ]
+}

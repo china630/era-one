@@ -37,5 +37,5 @@ Invoke-CargoTest "era-pres-core"
 Invoke-CargoTest "era-projects-core"
 
 Write-Host "PASS - log: $Log" -ForegroundColor Green
-Write-Host "GUI checklist: docs/Office-Stage-Solo-Lab-Demo.md" -ForegroundColor Cyan
+Write-Host "GUI checklist (headless 1-15): .\scripts\run-office-solo-lab-demo.ps1" -ForegroundColor Cyan
 exit 0

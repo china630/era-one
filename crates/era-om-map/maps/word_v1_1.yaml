@@ -1,0 +1,25 @@
+# ERA Word EOM v1.1 backlog (H4) — honesty stubs; not Word twin.
+version: "1.1"
+product: word
+extends: "1.0"
+patterns:
+  - id: paragraphs
+    fidelity: stub
+    diagnostic: W_UNSUPPORTED_OM
+    note: 'Paragraphs collection — not in v1 Content/Selection/Range'
+  - id: tables
+    fidelity: stub
+    diagnostic: W_UNSUPPORTED_OM
+    note: 'Tables(i).Cell — backlog'
+  - id: find_replace
+    fidelity: stub
+    diagnostic: W_UNSUPPORTED_OM
+    note: 'Selection.Find — backlog'
+  - id: content_controls
+    fidelity: stub
+    diagnostic: W_UNSUPPORTED_OM
+    note: 'ContentControls — backlog'
+  - id: frx_binary
+    fidelity: error
+    diagnostic: E_UNSUPPORTED_OM
+    note: '.frx binary layout — not parsed; FormIR text only'

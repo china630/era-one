@@ -13,8 +13,16 @@ pub mod convert_odp {
     pub use era_pres_core::convert_odp::*;
 }
 
+pub mod pdf_export {
+    pub use era_pres_core::pdf_export::*;
+}
+
 pub mod model {
     pub use era_pres_core::model::*;
+}
+
+pub mod sync {
+    pub use era_pres_core::sync::*;
 }
 
 pub use era_pres_core::ErapDeck;

@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 era-docs-core = { path = "../../../crates/era-docs-core" }
+era-office-sign = { path = "../../../crates/era-office-sign" }
 era-office-richtext = { path = "../office-richtext" }
 era-office-storage = { path = "../../../crates/era-office-storage" }
 async-trait = "0.1"

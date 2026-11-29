@@ -1,10 +1,11 @@
 # ERA Office — Roadmap (фазы A / B / C)
 
-**Дата:** 9 июля 2026 г. · **Обновлено:** 3 августа 2026 г.  
+**Дата:** 9 июля 2026 г. · **Обновлено:** 4 августа 2026 г.  
 **Статус:** Accepted  
 **Связано:** [ADR-0026](adr/0026-sovereign-office-engine.md) · [ADR-0025](adr/0025-era-one-shared-platform.md) ·
 [Office-MVP-Spec](Office-MVP-Spec.md) · [Office-Sprint-Index](Office-Sprint-Index.md) ·
-[ERA-Office-Vision](products/ERA-Office-Vision.md)
+[ERA-Office-Vision](products/ERA-Office-Vision.md) ·
+[Scenario Depth Control](Office-Scenario-Depth-Control.md) (направление: глубина сценариев, dual-target)
 
 ---
 
@@ -64,7 +65,7 @@
 | **Identity** | почти нет / device license | OIDC tenant, тот же JWT что в браузере |
 | **Co-edit** | ❌ нет | ✅ как в фазе A |
 | **Лицензия** | per-install / store / offline Ed25519 per device | per-user от их licensegate (как Suite) |
-| **Дистрибуция** | Store + direct + EV signing | MDM / internal portal / managed config (`server_url`) |
+| **Дистрибуция** | Windows NSIS (Docs/Tables first; Win10 1809+; WebView2 bootstrapper). macOS/Linux = **next stage**. Store + EV when cert exists. Zip = lab-only. | MDM / internal portal / managed config (`server_url`) |
 | **Цена (ориентир)** | отдельная линейка (~€2/product в B) | клиент **к уже купленному** Suite, не второй раз за редактор |
 
 **Инвариант:** Solo **не** требует Postgres, MinIO, Identity, Drive.  
@@ -89,6 +90,15 @@ Corporate **не** дублирует calc/co-edit локально в v1 — с
 | **OS shell** | частично | ✅ | ✅ (другой config) | ассоциации файлов, deep links, print, notifications |
 
 При каждой крупной фиче в spec/PR указывать строку: **Targets: Browser | Solo | Corporate**.
+
+### 1.4. После S5 — направление (не план реализации)
+
+**Приоритеты витрин:** гос-тендер · Solo Store.  
+**Метод:** глубина сценариев в shared `ui/*` + `era-*-core` → синхрон на Solo/Corporate desktop (без второго редактора).  
+**Контроль и реестр SD-/GT-/SS-:** [`Office-Scenario-Depth-Control.md`](Office-Scenario-Depth-Control.md).  
+**Активный план:** [Wave E Docs mid→deep](Office-Stage-SD-Wave-E-Plan.md) (код после «делай E»).  
+**Wave D (Docs lite→mid):** [executed](Office-Stage-SD-Wave-D-Plan.md) 2026-08-05 — Control §4.4.  
+**Планы волн A/B/C (executed, архив):** [Wave A](archive/office-stage/Office-Stage-SD-Wave-A-Plan.md) · [Wave B](archive/office-stage/Office-Stage-SD-Wave-B-Plan.md) · [Wave C](archive/office-stage/Office-Stage-SD-Wave-C-Plan.md) · [archive](archive/office-stage/README.md).
 
 ---
 
@@ -180,7 +190,7 @@ Corporate **не** дублирует calc/co-edit локально в v1 — с
 | `apps/era-office-desktop` Tauri 2 + thin Solo UI | `ui/index.html`, File menu, block editor |
 | Path I/O `.erad` + docx import/export | `solo.rs` + `era-docs-core` |
 | Demo save-limit (5 blocks) + `office-docs-solo` license | `license.rs` + `ERA_SOLO_LICENSE` |
-| Spec | [Office-Stage-S3-Solo-Spec.md](Office-Stage-S3-Solo-Spec.md) |
+| Spec | [Office-Stage-S3-Solo-Spec.md](archive/office-stage/Office-Stage-S3-Solo-Spec.md) |
 | Tests | `cargo test -p era-office-desktop --lib` PASS (8); `cargo check -p era-office-desktop` PASS |
 
 **S3 = [x].** Дальше — только после подтверждения на **S4** (Corporate) или **S5** (Solo Tables).
@@ -193,7 +203,7 @@ Corporate **не** дублирует calc/co-edit локально в v1 — с
 | Corporate WebView → tenant Workspace (`/drive/`) | `corp.rs` + `corp_go`; SSO = tenant `/login` |
 | Deep link / CLI `era-office://open?…` | `corp::parse_open_url` / `open_target_from_args` |
 | First-run profile chooser + Corporate URL setup | `ui/index.html` boot panel |
-| Spec | [Office-Stage-S4-Corp-Spec.md](Office-Stage-S4-Corp-Spec.md) |
+| Spec | [Office-Stage-S4-Corp-Spec.md](archive/office-stage/Office-Stage-S4-Corp-Spec.md) |
 | Tests | `cargo test -p era-office-desktop --lib` PASS (17); `cargo check -p era-office-desktop` PASS |
 
 **S4 = [x].** Lab demo shell: [Office-Stage-Corp-Lab-Demo.md](Office-Stage-Corp-Lab-Demo.md). Дальше — только после подтверждения на **S5** (Solo Tables / Pres / Stores).
@@ -206,7 +216,7 @@ Corporate **не** дублирует calc/co-edit локально в v1 — с
 | Demo cell-cap (25) + `office-tables-solo` | `license.rs` + `ERA_SOLO_LICENSE` |
 | UI Documents \| Tables + 20×10 grid | `ui/index.html`, `app.js` |
 | Windows bundle scaffold (NSIS) | `tauri.conf.json` `bundle.active`; README; Store checklist in S5 spec |
-| Spec | [Office-Stage-S5-Tables-Spec.md](Office-Stage-S5-Tables-Spec.md) |
+| Spec | [Office-Stage-S5-Tables-Spec.md](archive/office-stage/Office-Stage-S5-Tables-Spec.md) |
 | Tests / release | `cargo test -p era-office-desktop --lib` PASS (22); `cargo build --release -p era-office-desktop` |
 
 **S5 = [x]** for B2 + B3 + **B4 Solo Presentations / Projects** + Store SKU scaffold.
@@ -217,9 +227,9 @@ Store publish / EV — ops checklist in [Office-Stage-Solo-SKU-Distro.md](Office
 | Item | Evidence |
 |------|----------|
 | `era-pres-core` + engine thin wrap | `crates/era-pres-core`; presentations-engine re-exports |
-| Solo Pres session + bridge frame-op/export | `solo_pres.rs`; AC-PRE in [Office-Stage-Solo-Pres-Spec.md](Office-Stage-Solo-Pres-Spec.md) |
+| Solo Pres session + bridge frame-op/export | `solo_pres.rs`; AC-PRE in [Office-Stage-Solo-Pres-Spec.md](archive/office-stage/Office-Stage-Solo-Pres-Spec.md) |
 | `era-projects-core` `.eraj` | `crates/era-projects-core` |
-| Solo Projects persist | `solo_projects.rs`; [Office-Stage-Solo-Projects-Spec.md](Office-Stage-Solo-Projects-Spec.md) |
+| Solo Projects persist | `solo_projects.rs`; [Office-Stage-Solo-Projects-Spec.md](archive/office-stage/Office-Stage-Solo-Projects-Spec.md) |
 | SKU mode `--sku` / `ERA_OFFICE_SKU` | `sku.rs`; [Office-Stage-Solo-SKU-Distro.md](Office-Stage-Solo-SKU-Distro.md) |
 | NSIS matrix script | `scripts/build-office-sku.ps1` + `tauri.conf.sku-*.json` |
 | Tests | `cargo test -p era-office-desktop --lib` — 35 PASS; cores PASS |
@@ -234,7 +244,7 @@ Store publish / EV — ops checklist in [Office-Stage-Solo-SKU-Distro.md](Office
 | Embed `ui/docs` via loopback bridge | `solo_bridge.rs` + `solo_docs_go` |
 | REST/WS shim on `SoloState` / `era-docs-core` | create/get/snapshot + DocOp apply |
 | Solo skin + Open/Save | `assets/solo-docs-boot.js`, `solo-docs-skin.css` |
-| Spec | [Office-Stage-Solo-Docs-FullUI.md](Office-Stage-Solo-Docs-FullUI.md) |
+| Spec | [Office-Stage-Solo-Docs-FullUI.md](archive/office-stage/Office-Stage-Solo-Docs-FullUI.md) |
 | Tests | `cargo test -p era-office-desktop --lib` PASS (25) |
 
 ---

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -116,7 +117,15 @@ func TestLegacyUIRedirects(t *testing.T) {
 	cases := []struct{ from, to string }{
 		{"/ui/observe/", "/ui/control/observe/"},
 		{"/ui/pam/", "/ui/control/pam/"},
+		{"/ui/workbench/", "/ui/control/workbench/"},
+		{"/ui/provision/", "/ui/control/provision/"},
+		{"/ui/resolve/", "/ui/control/resolve/"},
 		{"/ui/cases/", "/ui/control/workbench/"},
+		{"/ui/enforcement/", "/ui/control/manage/"},
+		{"/ui/service-desk/", "/ui/control/service/"},
+		{"/ui/assets/", "/ui/control/"},
+		{"/ui/events/", "/ui/control/"},
+		{"/ui/portal/", "/ui/control/"},
 	}
 	for _, c := range cases {
 		req := httptest.NewRequest(http.MethodGet, c.from, nil)
@@ -127,6 +136,32 @@ func TestLegacyUIRedirects(t *testing.T) {
 		}
 		if loc := rec.Header().Get("Location"); loc != c.to {
 			t.Fatalf("%s location want %q got %q", c.from, c.to, loc)
+		}
+	}
+}
+
+func TestSharedTokensSyncedToControlShell(t *testing.T) {
+	// SEC-009: copies under control-shell must match ui/shared-tokens SSOT.
+	names := []string{
+		"era-tokens-base.css",
+		"era-theme-control.css",
+		"era-theme-office.css",
+		"era-theme-comms.css",
+		"era-theme-sku.css",
+	}
+	for _, name := range names {
+		src := filepath.Join("..", "..", "..", "..", "ui", "shared-tokens", name)
+		dst := filepath.Join("..", "..", "..", "..", "ui", "control-shell", "web", "tokens", name)
+		a, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatalf("read SSOT %s: %v", name, err)
+		}
+		b, err := os.ReadFile(dst)
+		if err != nil {
+			t.Fatalf("read copy %s: %v", name, err)
+		}
+		if string(a) != string(b) {
+			t.Fatalf("token drift %s — run scripts/sync-era-tokens.ps1", name)
 		}
 	}
 }

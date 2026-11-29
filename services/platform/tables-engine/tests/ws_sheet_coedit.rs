@@ -41,6 +41,9 @@ async fn recv_text_skip_presence(
         if text.contains("\"type\":\"presence\"") || text.contains("\"type\": \"presence\"") {
             continue;
         }
+        if text.contains("\"type\":\"sync_mode\"") || text.contains("\"type\": \"sync_mode\"") {
+            continue;
+        }
         return text;
     }
 }
@@ -461,4 +464,89 @@ async fn ws_presence_cell_relay() {
         }
     }
     assert!(found, "peer B did not receive presence_cell relay");
+}
+
+/// Same cell edited by two clients — last write wins (fan-out lab, not OT merge).
+#[tokio::test]
+async fn ws_same_cell_last_write_wins() {
+    ensure_drive_token();
+    let drive = spawn_mock_drive(None).await;
+    let state = AppState {
+        drive_url: format!("http://{drive}"),
+        storage: era_tables_engine::drive_bind::platform_storage(format!("http://{drive}")),
+        license_ok: true,
+        sessions: Arc::new(Mutex::new(SessionStore::default())),
+        hub: SyncHub::default(),
+        presence: PresenceHub::default(),
+        jwt_secret: JWT_SECRET.to_vec(),
+    };
+    let app = server::router(state);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let base = format!("http://{addr}");
+    let tok_a = token_for("u-a");
+    let tok_b = token_for("u-b");
+    let client = reqwest::Client::new();
+    let create: CreateResp = client
+        .post(format!("{base}/api/v1/tables"))
+        .header("Authorization", format!("Bearer {tok_a}"))
+        .json(&json!({"name":"conflict.erat"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let id = create.drive_object_id;
+    let ws_a = format!("ws://{addr}/api/v1/tables/{id}/sync?access_token={tok_a}");
+    let ws_b = format!("ws://{addr}/api/v1/tables/{id}/sync?access_token={tok_b}");
+    let (mut a, _) = connect_async(&ws_a).await.unwrap();
+    let (mut b, _) = connect_async(&ws_b).await.unwrap();
+    // Drain sync_mode / presence on both sides.
+    let _ = tokio::time::timeout(std::time::Duration::from_millis(400), a.next()).await;
+    let _ = tokio::time::timeout(std::time::Duration::from_millis(400), b.next()).await;
+    a.send(Message::Text(
+        json!({"type":"set_cell","addr":"A1","value":"first"})
+            .to_string()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    recv_ack(&mut a).await;
+    b.send(Message::Text(
+        json!({"type":"set_cell","addr":"A1","value":"second"})
+            .to_string()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    recv_ack(&mut b).await;
+    let sheet: EratSheet = client
+        .get(format!("{base}/api/v1/tables/{id}"))
+        .header("Authorization", format!("Bearer {tok_a}"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        sheet.cells["A1"].value, "second",
+        "last-write lab: concurrent same-cell edits keep final writer value"
+    );
+    let resp = client
+        .get(format!("{base}/api/v1/tables/{id}"))
+        .header("Authorization", format!("Bearer {tok_a}"))
+        .send()
+        .await
+        .unwrap();
+    let mode = resp
+        .headers()
+        .get("x-era-tables-sync-mode")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert_eq!(mode, "fan-out-last-write-lab");
 }

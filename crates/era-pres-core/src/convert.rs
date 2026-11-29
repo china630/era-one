@@ -7,6 +7,17 @@ use zip::ZipArchive;
 
 use crate::model::{ErapDeck, ErapSlide};
 
+/// R06: pptx DrawingML shapes are not twin — free objects stay native `.erap` + honesty banner.
+pub fn pptx_object_export_warnings(deck: &ErapDeck) -> Vec<String> {
+    let n: usize = deck.slides.iter().map(|s| s.objects.len()).sum();
+    if n == 0 {
+        return vec![];
+    }
+    vec![format!(
+        "Dropped {n} free canvas object(s) on pptx export (native .erap objects; not DrawingML twin)"
+    )]
+}
+
 fn frame_paras_xml(frame: &era_office_richtext::TextFrame) -> String {
     frame
         .blocks

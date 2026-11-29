@@ -1,0 +1,23 @@
+[package]
+name = "era-migrate-llm"
+version = "0.1.0"
+edition = "2021"
+description = "Optional on-prem LLM rewrite for VBA→Era Script stubs (Phase E; ADR-0032)"
+publish = false
+
+[lib]
+name = "era_migrate_llm"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+era-om-map = { path = "../era-om-map" }
+era-vba-ast = { path = "../era-vba-ast" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+ureq = { version = "2", features = ["json"] }
+
+[dev-dependencies]
+era-migrate-emit = { path = "../era-migrate-emit" }
+era-vba-ast = { path = "../era-vba-ast" }

@@ -142,10 +142,10 @@ flowchart LR
 
 | Wave | Spec |
 |------|------|
-| O-FMT-0 | [Office-Stage-OFMT0-Spec.md](Office-Stage-OFMT0-Spec.md) |
-| O-FMT-1 | [Office-Stage-OFMT1-Spec.md](Office-Stage-OFMT1-Spec.md) |
-| O-FMT-2 | [Office-Stage-OFMT2-Spec.md](Office-Stage-OFMT2-Spec.md) |
-| O-FMT-3 | [Office-Stage-OFMT3-Spec.md](Office-Stage-OFMT3-Spec.md) |
+| O-FMT-0 | [Office-Stage-OFMT0-Spec.md](archive/office-stage/Office-Stage-OFMT0-Spec.md) |
+| O-FMT-1 | [Office-Stage-OFMT1-Spec.md](archive/office-stage/Office-Stage-OFMT1-Spec.md) |
+| O-FMT-2 | [Office-Stage-OFMT2-Spec.md](archive/office-stage/Office-Stage-OFMT2-Spec.md) |
+| O-FMT-3 | [Office-Stage-OFMT3-Spec.md](archive/office-stage/Office-Stage-OFMT3-Spec.md) |
 
 ```powershell
 .\scripts\run-office-stage-gate.ps1 -Stage O-FMT-0 -WriteSignoff

@@ -1,17 +1,17 @@
 # ERA Office — Gap-лист до реального пилота
 
-**Версия:** 1.4  
-**Дата:** 30 июля 2026 г.  
-**Статус:** Active — INFRA/deploy + **AuthZ/OT honesty** (Matrix Scaffold 🟡)  
+**Версия:** 1.5  
+**Дата:** 13 августа 2026 г.  
+**Статус:** Active — **field RT-O09** (lab AuthZ/OT residuals closed)  
 **Product backlog (Tables, UI):** [`Office-Tech-Eval-Gap-List.md`](Office-Tech-Eval-Gap-List.md) — **главный приоритет**  
-**Связано:** [`Office-Pilot-Readiness-Checklist.md`](Office-Pilot-Readiness-Checklist.md) · [`Office-Implementation-Matrix.md`](Office-Implementation-Matrix.md) · [`ERA-Documents-vs-Word.md`](ERA-Documents-vs-Word.md) · [`products/PRD-Office-MVP.md`](products/PRD-Office-MVP.md) · [`adr/0026-sovereign-office-engine.md`](adr/0026-sovereign-office-engine.md) · canon [`Office-Stage-OGA-Spec.md`](Office-Stage-OGA-Spec.md)
+**Связано:** [`Office-Pilot-Readiness-Checklist.md`](Office-Pilot-Readiness-Checklist.md) · [`Office-Implementation-Matrix.md`](Office-Implementation-Matrix.md) · [`ERA-Documents-vs-Word.md`](ERA-Documents-vs-Word.md) · [`products/PRD-Office-MVP.md`](products/PRD-Office-MVP.md) · [`adr/0026-sovereign-office-engine.md`](adr/0026-sovereign-office-engine.md) · canon [`archive/office-stage/Office-Stage-OGA-Spec.md`](archive/office-stage/Office-Stage-OGA-Spec.md)
 
 ---
 
 ## 1. Резюме
 
 **O-0…O-5** = **gate[x]** (stage gates). **O-GA** = honesty closeout (editions `mvp`) — **не** field GA.  
-**AC rollup SSOT:** [`Office-Implementation-Matrix.md`](Office-Implementation-Matrix.md) — Documents частично ✅ (O1 lite / O2/O5/O6/O7/O8); **AC-O3 service bind 🟡**; Tables/Presentations/Projects **🟡**; Pilot-ready / RT-O09 open. Шапки не пишут `all ✅` (канон v1.2 §3.4).
+**AC rollup SSOT:** [`Office-Implementation-Matrix.md`](Office-Implementation-Matrix.md) — Documents/Tables/Presentations/Projects/AI **Scaffold ✅ lab** (AC-O1 lite, not CRDT; AC-O3 service bind ✅). **Pilot-ready / RT-O09 open.** Product Readiness 🟡/❌ (TE unsigned) — [`Office-Product-Readiness-Matrix.md`](Office-Product-Readiness-Matrix.md). Шапки не пишут `all ✅` / `ga` (канон v1.3).
 
 Это **не** эквивалент **field pilot** у заказчика (**RT-O09** остаётся открытым).
 
@@ -21,7 +21,7 @@
 |--------|---------|-------------|-------------|
 | **P0** | ERA Drive + Workspace | O-0…O-5 + O-GA honesty | lab RT-O07 PASS; **RT-O09** open |
 | **P1** | ERA Documents + `office-mvp` | O-0…O-5 + O-GA honesty | lab staging PASS; **RT-O09** open |
-| **Не в pilot** | Tables, Presentations, Office AI | roadmap | — |
+| **Post-MVP lab** | Tables, Presentations, Projects, Office AI | scaffold gates `[x]`; TE unsigned | **не** в P0/P1 field-контуре; не `roadmap` |
 
 ---
 
@@ -111,9 +111,9 @@
 
 | ID | Задача | Файл | Критерий |
 |----|--------|------|----------|
-| GAP-O-P0-40 | Field pilot pending (O-GA honesty ≠ field) | `Office-Stage-OGA-Spec.md` | [ ] до RT-O09 |
-| GAP-O-P0-41 | Матрица scaffold vs pilot-ready | `Office-Implementation-Matrix.md` | [x] honesty 2026-07-30 (AC 🟡 where proof ≠ PRD) |
-| GAP-O-P0-42 | MVP-spec: no false field close | `Office-MVP-Spec.md` | [~] O-0…O-5 [x]; O-GA honesty; RT-O09 [ ] |
+| GAP-O-P0-40 | Field pilot pending (O-GA honesty ≠ field) | `archive/office-stage/Office-Stage-OGA-Spec.md` | [ ] до RT-O09 |
+| GAP-O-P0-41 | Матрица scaffold vs pilot-ready | `Office-Implementation-Matrix.md` | [x] 2026-08-13 SSOT: Scaffold ✅ lab = detail AC; Pilot-ready отдельная колонка |
+| GAP-O-P0-42 | MVP-spec: no false field close | `Office-MVP-Spec.md` | [x] O-0…O-5 + O-GA honesty; AC lab ✅; RT-O09 [ ] |
 
 ### P0-8. Postgres hardening (O-RT)
 

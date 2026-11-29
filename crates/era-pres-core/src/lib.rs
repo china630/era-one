@@ -5,12 +5,15 @@
 pub mod convert;
 pub mod convert_odp;
 pub mod model;
+pub mod pdf_export;
+pub mod sync;
 
 pub use model::ErapDeck;
+pub use pdf_export::{deck_to_pdf_job, export_pdf};
+pub use sync::{apply_op, DeckOp, OpLog};
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::convert::{export_pptx, import_pptx};
     use crate::model::{ErapDeck, ErapSlide};
     use era_office_richtext::{FrameKey, FrameOp};

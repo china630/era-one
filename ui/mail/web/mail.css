@@ -106,7 +106,7 @@ body.era-app {
 
 .era-mail-banner {
   background: var(--era-warn-bg);
-  border: 1px solid #f0d78c;
+  border: 1px solid var(--era-warn-line);
   color: var(--era-ink);
   padding: 0.5rem 1rem;
   border-radius: var(--era-radius);
@@ -175,7 +175,7 @@ body.era-app {
 .era-btn-primary {
   background: var(--era-accent);
   border-color: var(--era-accent);
-  color: #fff;
+  color: var(--era-surface);
 }
 .era-btn-primary:hover { filter: brightness(1.05); }
 .era-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -186,7 +186,7 @@ body.era-app {
   padding: 0.75rem;
   border: 1px solid var(--era-line);
   border-radius: 8px;
-  background: #fafbfc;
+  background: var(--era-bg);
 }
 #compose input,
 #compose textarea {

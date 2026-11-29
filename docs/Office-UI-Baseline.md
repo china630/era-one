@@ -11,7 +11,8 @@
 
 > **База продукта = Collab Office** (класс Google Docs / Sheets **по ощущению работы**), в суверенном контуре.  
 > **TE checklist = floor** (минимальная планка живого показа).  
-> **Microsoft Office / VBA = never** (не референс и не цель).
+> **Microsoft Office / VBA runtime = never** (не референс и не цель).  
+> Автоматизация Enterprise: миграция → Era Script ([ADR-0032](adr/0032-office-vba-migration-not-runtime.md)), не исполнение VBA.
 
 Не копируем MS Office. Не обещаем OnlyOffice/Collabora. Свой engine (ADR-0026), файлы только в ERA Drive.
 

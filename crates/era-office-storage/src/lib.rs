@@ -41,28 +41,41 @@ impl LocalFsBackend {
         Self { root: root.into() }
     }
 
-    fn tenant_dir(&self, tenant_id: &str) -> PathBuf {
-        self.root.join(sanitize_segment(tenant_id))
+    fn tenant_dir(&self, tenant_id: &str) -> Result<PathBuf> {
+        Ok(self.root.join(sanitize_segment(tenant_id)?))
     }
 
-    fn object_path(&self, tenant_id: &str, object_id: &str) -> PathBuf {
-        self.tenant_dir(tenant_id).join(sanitize_segment(object_id))
+    fn object_path(&self, tenant_id: &str, object_id: &str) -> Result<PathBuf> {
+        Ok(self.tenant_dir(tenant_id)?.join(sanitize_segment(object_id)?))
     }
 
-    fn name_path(&self, tenant_id: &str, object_id: &str) -> PathBuf {
-        let mut p = self.object_path(tenant_id, object_id);
+    fn name_path(&self, tenant_id: &str, object_id: &str) -> Result<PathBuf> {
+        let mut p = self.object_path(tenant_id, object_id)?;
         p.set_extension("name");
-        p
+        Ok(p)
     }
 }
 
-fn sanitize_segment(s: &str) -> String {
-    s.chars()
+/// Reject path traversal / empty segments (SQ-3.4 SEC-013).
+fn sanitize_segment(s: &str) -> Result<String> {
+    let t = s.trim();
+    if t.is_empty() || t == "." || t == ".." {
+        bail!("invalid storage path segment");
+    }
+    if t.contains("..") || t.contains('/') || t.contains('\\') {
+        bail!("invalid storage path segment");
+    }
+    let out: String = t
+        .chars()
         .map(|c| match c {
-            '/' | '\\' | ':' | '\0' => '_',
+            ':' | '\0' => '_',
             c => c,
         })
-        .collect()
+        .collect();
+    if out.is_empty() {
+        bail!("invalid storage path segment");
+    }
+    Ok(out)
 }
 
 #[async_trait]
@@ -77,18 +90,21 @@ impl StorageBackend for LocalFsBackend {
     ) -> Result<ObjectRef> {
         let _ = user_id;
         let id = match object_id.filter(|s| !s.is_empty()) {
-            Some(id) => id.to_string(),
+            Some(id) => {
+                let _ = sanitize_segment(id)?;
+                id.to_string()
+            }
             None => uuid::Uuid::new_v4().to_string(),
         };
-        let dir = self.tenant_dir(tenant_id);
+        let dir = self.tenant_dir(tenant_id)?;
         tokio::fs::create_dir_all(&dir)
             .await
             .with_context(|| format!("create {}", dir.display()))?;
-        let path = self.object_path(tenant_id, &id);
+        let path = self.object_path(tenant_id, &id)?;
         tokio::fs::write(&path, bytes)
             .await
             .with_context(|| format!("write {}", path.display()))?;
-        let name_path = self.name_path(tenant_id, &id);
+        let name_path = self.name_path(tenant_id, &id)?;
         tokio::fs::write(&name_path, name.as_bytes())
             .await
             .with_context(|| format!("write {}", name_path.display()))?;
@@ -97,7 +113,7 @@ impl StorageBackend for LocalFsBackend {
 
     async fn get_json(&self, tenant_id: &str, user_id: &str, object_id: &str) -> Result<String> {
         let _ = user_id;
-        let path = self.object_path(tenant_id, object_id);
+        let path = self.object_path(tenant_id, object_id)?;
         if !Path::new(&path).exists() {
             bail!("object not found: {object_id}");
         }
@@ -130,5 +146,31 @@ mod tests {
         assert_eq!(put2.id, put.id);
         let got2 = store.get_json("t1", "u1", &put.id).await.unwrap();
         assert_eq!(got2, r#"{"v":2}"#);
+    }
+
+    #[tokio::test]
+    async fn local_fs_rejects_path_traversal() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = LocalFsBackend::new(dir.path());
+        let err = store
+            .put("..", "u1", "x", b"{}", None)
+            .await
+            .expect_err("tenant ..");
+        assert!(err.to_string().contains("invalid storage path segment"));
+        let put = store
+            .put("t1", "u1", "ok", br#"{"v":1}"#, None)
+            .await
+            .unwrap();
+        let err = store
+            .get_json("t1", "u1", "..")
+            .await
+            .expect_err("object ..");
+        assert!(err.to_string().contains("invalid storage path segment"));
+        let err = store
+            .put("t1", "u1", "x", b"{}", Some("../escape"))
+            .await
+            .expect_err("object ../");
+        assert!(err.to_string().contains("invalid storage path segment"));
+        let _ = put;
     }
 }

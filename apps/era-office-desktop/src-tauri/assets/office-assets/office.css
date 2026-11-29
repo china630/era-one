@@ -1,21 +1,12 @@
-/* ERA Office shared design tokens + shell (Collab v2) */
-:root {
-  --era-ink: #1a1f24;
-  --era-muted: #5c6770;
-  --era-line: #d8dee4;
-  --era-bg: #e8edf2;
-  --era-surface: #ffffff;
-  --era-accent: #0b5fff;
-  --era-accent-soft: #dbe8ff;
-  --era-ok: #0a7a3e;
-  --era-err: #a11;
-  --era-warn-bg: #fff8e6;
-  --era-warn-line: #f0d78c;
-  --era-font: "Segoe UI", system-ui, sans-serif;
-  --era-doc-font: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
-  --era-radius: 6px;
-  --era-shadow: 0 1px 3px rgba(16, 24, 40, 0.08), 0 8px 24px rgba(16, 24, 40, 0.06);
-}
+@import url("tokens/era-tokens-base.css");
+@import url("tokens/era-theme-office.css");
+@import url("tokens/era-theme-comms.css");
+@import url("tokens/era-theme-sku.css");
+@import url("era-chrome.css");
+
+/* ERA Office shell layout + components (Collab v2).
+ * Color tokens: ui/shared-tokens (synced to web/tokens/).
+ * Theme Matrix SSOT: docs/ERA-UI-Shell-Theme-Matrix.md */
 
 * { box-sizing: border-box; }
 
@@ -38,7 +29,7 @@ body.era-app {
   position: sticky;
   top: 0;
   z-index: 20;
-  min-height: 3rem;
+  min-height: var(--era-topbar-h);
 }
 
 .era-topbar-right {
@@ -1014,6 +1005,22 @@ body.era-projects-app .era-workspace-split {
   font-weight: 650;
   margin: 0.55rem 0 0.2rem;
 }
+.era-doc-page .doc-block[data-type="heading"][data-level="4"] {
+  font-size: 1.05rem;
+  font-weight: 650;
+  margin: 0.45rem 0 0.15rem;
+}
+.era-doc-page .doc-block[data-type="heading"][data-level="5"] {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0.4rem 0 0.1rem;
+}
+.era-doc-page .doc-block[data-type="heading"][data-level="6"] {
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-style: italic;
+  margin: 0.35rem 0 0.1rem;
+}
 .era-doc-page .doc-block[data-type="list_item"] {
   margin-left: 1.25rem;
   position: relative;
@@ -1023,6 +1030,11 @@ body.era-projects-app .era-workspace-split {
   position: absolute;
   left: -1rem;
   color: var(--era-muted);
+}
+.era-doc-page .doc-block[data-type="list_item"][data-list="ordered"]::before {
+  content: attr(data-list-index) ". ";
+  left: -1.5rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .era-hint { color: var(--era-muted); font-size: 0.85rem; margin: 0 0 0.75rem; }
@@ -2018,4 +2030,5 @@ body.era-tables-app #sheetTabs .tab.active {
 .era-btn.era-btn-danger:hover {
   filter: brightness(0.95);
 }
+
 

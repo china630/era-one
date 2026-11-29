@@ -1005,6 +1005,22 @@ body.era-projects-app .era-workspace-split {
   font-weight: 650;
   margin: 0.55rem 0 0.2rem;
 }
+.era-doc-page .doc-block[data-type="heading"][data-level="4"] {
+  font-size: 1.05rem;
+  font-weight: 650;
+  margin: 0.45rem 0 0.15rem;
+}
+.era-doc-page .doc-block[data-type="heading"][data-level="5"] {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0.4rem 0 0.1rem;
+}
+.era-doc-page .doc-block[data-type="heading"][data-level="6"] {
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-style: italic;
+  margin: 0.35rem 0 0.1rem;
+}
 .era-doc-page .doc-block[data-type="list_item"] {
   margin-left: 1.25rem;
   position: relative;
@@ -1014,6 +1030,11 @@ body.era-projects-app .era-workspace-split {
   position: absolute;
   left: -1rem;
   color: var(--era-muted);
+}
+.era-doc-page .doc-block[data-type="list_item"][data-list="ordered"]::before {
+  content: attr(data-list-index) ". ";
+  left: -1.5rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .era-hint { color: var(--era-muted); font-size: 0.85rem; margin: 0 0 0.75rem; }

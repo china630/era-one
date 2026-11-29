@@ -79,7 +79,15 @@ mod structure_tests {
                 image_url: None,
                 bookmark_name: None,
                 lang: None,
+                box_width_pct: None,
+                image_wrap: None,
+                image_width_pct: None,
                 table_cells: None,
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
                 inlines: vec![InlineSpan::plain("Hello")],
             }],
             comments: vec![],
@@ -90,6 +98,10 @@ mod structure_tests {
             revisions: vec![],
             styles: vec![],
             legacy_features_dropped: false,
+            meta: None,
+            protect: None,
+            sections: vec![],
+            seal: None,
         };
         let mut b = a.clone();
         b.id = "b".into();

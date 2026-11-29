@@ -15,7 +15,7 @@
 |----|--------|---|--------|----------------|
 | C-01 | prod capture + e2e ingest→CH | 90 | [x] | `capture::production_ignores_stub_env`; `pipeline/e2e_golden_test.go` |
 | C-02 | budget CI-gate | 95 | [x] | `ci-gates-stage10.ps1` budget_guard |
-| C-03 | loadgen prod script + smoke | 85 | [~] | smoke 233 ev/s; AC2 10k → [Field-Server-Sizing](Field-Server-Sizing.md) |
+| C-03 | loadgen prod script + smoke | 90 | [x] | soft: `run-loadgen-prod.ps1 -Soft` → `reports/loadgen-soft.log` (CD-C-01); field 10k×5min → [Field-Server-Sizing](Field-Server-Sizing.md) ⏸ |
 | C-04 | Postgres CP + parity CI | 90 | [x] | profile `pg`; `TestPostgresParity` в ci-gates (docker) |
 | C-05 | scale + consumer group | 90 | [x] | profile `scale`; `consumer/group_test.go` |
 | C-06 | fail-closed license | 90 | [x] | `licensegate/startup_test.go`; Install-Guide §4 strict |
@@ -63,7 +63,7 @@
 | O-01 SNMP real | 90 | [x] | `PollReal` + HOST-RESOURCES; `poll_prod_test.go`; compose `ERA_OBSERVE_SNMP_SIM=0` |
 | O-02 discovery no sim fallback | 90 | [x] | `sweep_prod_test.go` |
 | O-03 NetFlow | 90 | [x] | UDP listener + golden; `run-observe-smoke.ps1` |
-| O-04 CMDB + topology UI | 90 | [x] | `/api/v1/topology`; `topology.html` |
+| O-04 CMDB + topology UI | 90 | [x] | `/api/v1/topology`; `ui/control/observe/` (CD-C-07; legacy stub redirect only) |
 
 ### Perimeter (ADR-0031)
 
@@ -86,7 +86,7 @@
 | RS-04 compose profile | 85 | [x] | `deploy` profile `resolve`; `run-resolve-smoke.ps1` |
 | P2-RS-01 DoH | 90 | [x] | `/dns-query` RFC 8484; doh golden NXDOMAIN |
 | P2-RS-02 Atlas update packs | 90 | [x] | `KindAtlasPack` + `packs/reload` USB path |
-| P2-RS-03 agent DnsEvent | 85 | [x] | `era-collectors::emit_dns_event` stub |
+| P2-RS-03 agent DnsEvent | 90 | [x] | `emit_dns_event`; `mode=stub` default; Windows `ERA_DNS_ETW_LAB=1` → `mode=etw_lab` (CD-C-02); WHQL ETW ⏸ |
 
 ### Manage Phase 2 lab-enforce
 
@@ -144,8 +144,8 @@
 
 | Тема | Статус |
 |------|--------|
-| Hybrid ступени 3–4 / full TI-share | Roadmap — [Hybrid-Roadmap-3-4.md](Hybrid-Roadmap-3-4.md) |
-| EPM-lite / JIT admin | Отдельная линия Manage P6; **вне** monitor-complete |
+| Hybrid ступени 3–4 / full TI-share | Roadmap — [Hybrid-Roadmap-3-4.md](Hybrid-Roadmap-3-4.md); helper API `ti_outbound.status=stub` (CD-C-05) |
+| EPM-lite / JIT admin | **Out until Manage P6** — no skeleton module (CD-C-06); not licensegated fake JIT |
 
 ---
 

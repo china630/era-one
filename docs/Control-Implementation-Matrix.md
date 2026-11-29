@@ -35,9 +35,9 @@
 
 | AC-ID | Criterion | Code | Proof | Scaffold | Pilot-ready |
 |-------|-----------|------|-------|----------|-------------|
-| F-GA-5 | ≥10k ev/s ×5 мин | `scripts/run-loadgen-prod.ps1` · [`Field-Server-Sizing.md`](Field-Server-Sizing.md) | soft script exists | **🟡** (field-intent; max soft) | **[blocked: field]** |
-| F-GA-8 | Asset coverage ≥90% | CP `Store.AssetCoverage()` · `/api/v1/health` / hybrid health `coverage` | API unit | **🟡** (field-intent) | **[blocked: field]** |
-| F-GA-15 | Pilot checklist signed | template in git | template | **🟡** (field-intent) | **[blocked: field]** подпись |
+| F-GA-5 | ≥10k ev/s ×5 мин | `scripts/run-loadgen-prod.ps1` · [`Field-Server-Sizing.md`](Field-Server-Sizing.md) | `-Soft` lab profile (CD-C-01); field 10k ⏸ | **🟡** field-intent only (soft code ✅) | **[blocked: field]** |
+| F-GA-8 | Asset coverage ≥90% | CP `Store.AssetCoverage()` · `/api/v1/health` / hybrid health `coverage` | API unit | **🟡** field-intent only (API code ✅) | **[blocked: field]** |
+| F-GA-15 | Pilot checklist signed | template in git | template | **🟡** field-intent only (template ✅) | **[blocked: field]** подпись |
 
 ---
 
@@ -49,7 +49,7 @@
 | **AC-E2** | enforce deny → detection + `blocked` + **`effect=telemetry_only`** | `BlockResult.effect`, plugins | golden `enforce_vs_monitor` · plugin `effect` | ✅ | [ ] field |
 | **AC-E2b** | `ERA_ENFORCE_LIVE=1` → `allowed=false` + `user_land_block` | `enforce/engine.rs` + `user_land.rs` | golden `enforce_live_user_land` | ✅ | [ ] field |
 | **AC-E3** | spoof / unlicensed write → 403; agent token ≠ admin | CP `rbac` + `enforcement.go` | `TestAgentTokenPolicyGetAllowedWritesForbidden` | ✅ | [ ] field |
-| **AC-E4** | kernel OS block | WHQL minifilter | — | ⏸ WHQL | ⏸ WHQL |
+| **AC-E4** | kernel OS block | WHQL minifilter | UI/API honesty `effect`+`kernel_hook` (CD-C-03) | ⏸ WHQL (honesty ✅) | ⏸ WHQL |
 
 Spec: [`Enforcement-Spec.md`](Enforcement-Spec.md) · WHQL: [`ERA-Manage-WHQL-Program.md`](ERA-Manage-WHQL-Program.md)
 
@@ -81,7 +81,7 @@ Spec: [`Enforcement-Spec.md`](Enforcement-Spec.md) · WHQL: [`ERA-Manage-WHQL-Pr
 | AC-ID | Criterion | Code | Proof | Scaffold | Pilot-ready |
 |-------|-----------|------|-------|----------|-------------|
 | PII-BYO | BYO-EDR redact user/host/src_ip; no raw leak; flag after redact | `era-collectors/byo_edr.rs` | unit + golden bin | ✅ | [ ] |
-| PII-DNS | DnsEvent query/answers redacted; `environment=mode=stub` | `era-collectors/dns.rs` | unit | ✅ | [ ] |
+| PII-DNS | DnsEvent redacted; `mode=stub` / Windows `mode=etw_lab` | `era-collectors/dns.rs` | unit (CD-C-02) | ✅ | [ ] |
 | PII-ENF | enforce detection envelope does not claim sanitize before path | `enforce/envelope.rs` | `pii_sanitized=false` until orchestrator sanitize | ✅ | [ ] |
 
 ---
@@ -92,7 +92,7 @@ Spec: [`Enforcement-Spec.md`](Enforcement-Spec.md) · WHQL: [`ERA-Manage-WHQL-Pr
 |-------|-----------|------|-------|----------|-------------|
 | Svc-1 | Service desk / tickets lab | `services/service` | package tests | ✅ | ⏸ field |
 | Prov-1 | Provision PXE / image lab | `services/provision` | package tests | ✅ | ⏸ field PXE |
-| PAM-1 | SSH + RDP TCP + inject/session policy | `services/pam` | package tests | ✅ | ⏸ video/HSM |
+| PAM-1 | SSH + RDP TCP + inject/session policy | `services/pam` | package tests; video 501; `ERA_HSM_REQUIRED` (CD-C-04) | ✅ | ⏸ Guacamole/HSM audit |
 | Obs-1 | Observe Path A+B | `services/observe` | package tests | ✅ | ⏸ NMS lab |
 
 ---
@@ -115,7 +115,7 @@ Spec: [`Enforcement-Spec.md`](Enforcement-Spec.md) · WHQL: [`ERA-Manage-WHQL-Pr
 | AC-R1 | Guard verdict | `services/resolve` | go test | ✅ | ⏸ field DNS |
 | AC-R2 | DoH lab | `resolve/internal/doh` | go test | ✅ | ⏸ |
 | AC-R3 | Atlas packs | `resolve/internal/atlas` | go test | ✅ | ⏸ live TI |
-| AC-R4 | DnsEvent stub emitter | `era-collectors` dns | unit · `mode=stub` | ✅ | ⏸ ETW/WHQL |
+| AC-R4 | DnsEvent emitter | `era-collectors` dns | unit · stub / etw_lab labels (CD-C-02) | ✅ lab | ⏸ ETW/WHQL driver |
 
 ---
 

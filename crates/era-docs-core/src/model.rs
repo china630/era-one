@@ -22,6 +22,10 @@ pub enum BlockType {
     SectionBreak,
     /// Wave ERA+: footnote body (lite; marker in previous para via bookmark_name).
     Footnote,
+    /// Wave F: endnote body (lite; not Word end-of-section placement).
+    Endnote,
+    /// Wave F: CSS column break marker (whole-doc columns only).
+    ColumnBreak,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,9 +146,33 @@ pub struct Block {
     /// Language tag (BCP-47) — Wave W2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lang: Option<String>,
+    /// Wave D: text-box width percent (40–100); bordered block, not float.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub box_width_pct: Option<u32>,
+    /// Wave E: image wrap — `inline` | `square` (CSS; not Word float/anchor).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_wrap: Option<String>,
+    /// Wave E: image width percent (10–100).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_width_pct: Option<u32>,
     /// O-LITE P1: structured table cells (rows × columns); else TSV in inlines.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table_cells: Option<Vec<Vec<String>>>,
+    /// Wave H: paragraph border CSS (lite).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border_css: Option<String>,
+    /// Wave H: paragraph shading / background.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shading: Option<String>,
+    /// Wave H: letter-spacing (CSS value, e.g. "0.05em").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub letter_spacing: Option<String>,
+    /// Wave H: text effect — `shadow` | `outline`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_effect: Option<String>,
+    /// Wave H: tab stops in mm, comma-separated (e.g. "36,72,108").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_stops_mm: Option<String>,
     #[serde(default)]
     pub inlines: Vec<InlineSpan>,
 }
@@ -168,7 +196,15 @@ impl Block {
             image_url: None,
             bookmark_name: None,
             lang: None,
+            box_width_pct: None,
+            image_wrap: None,
+            image_width_pct: None,
             table_cells: None,
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
             inlines: vec![InlineSpan::plain(text)],
         }
     }
@@ -203,6 +239,20 @@ pub struct PageSetup {
     /// Wave LATER: CSS column-count (1–3).
     #[serde(default = "default_columns")]
     pub columns: u32,
+}
+
+/// PAPER-04b — section properties lite (after SectionBreak markers).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct SectionProps {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orientation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub margins_mm: Option<u32>,
+    /// Restart page numbering at 1 when true (lite; PDF may ignore).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub restart_page_numbers: bool,
 }
 
 fn default_page_size() -> String {
@@ -266,6 +316,31 @@ pub struct HeaderFooter {
     pub text: String,
     #[serde(default)]
     pub page_numbers: bool,
+    /// Wave E: different first page (document-level; not per-section).
+    #[serde(default)]
+    pub different_first: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct DocMeta {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub subject: String,
+    #[serde(default)]
+    pub keywords: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct DocProtect {
+    /// Soft lock only (Wave H lite) — not crypto Word protect.
+    #[serde(default)]
+    pub locked: bool,
+    /// Session password hash lite (plain compare in UI; not crypto).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_hint: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -297,6 +372,18 @@ pub struct EradDocument {
     pub styles: Vec<NamedStyle>,
     #[serde(default)]
     pub legacy_features_dropped: bool,
+    /// Wave H: document properties (lite).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<DocMeta>,
+    /// Wave H: soft protect / restrict (lite).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protect: Option<DocProtect>,
+    /// PAPER-04b section property list (aligned with SectionBreak markers by order).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sections: Vec<SectionProps>,
+    /// PAPER-07 seal bundle JSON (LocalDev / partner) — not CryptoPro twin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seal: Option<serde_json::Value>,
 }
 
 fn default_format() -> String {
@@ -319,6 +406,10 @@ impl EradDocument {
             revisions: vec![],
             styles: vec![],
             legacy_features_dropped: false,
+            meta: None,
+            protect: None,
+            sections: vec![],
+            seal: None,
         }
     }
 
@@ -334,5 +425,27 @@ impl EradDocument {
             })
             .collect::<Vec<_>>()
             .join("\n")
+    }
+}
+
+#[cfg(test)]
+mod wave_j_tests {
+    use super::*;
+
+    #[test]
+    fn meta_roundtrip_json() {
+        let mut doc = EradDocument::empty();
+        doc.meta = Some(DocMeta {
+            title: "Act".into(),
+            author: "ERA".into(),
+            subject: "Wave J".into(),
+            keywords: "mid,docs".into(),
+        });
+        let json = serde_json::to_string(&doc).expect("ser");
+        let back: EradDocument = serde_json::from_str(&json).expect("de");
+        let m = back.meta.expect("meta");
+        assert_eq!(m.title, "Act");
+        assert_eq!(m.author, "ERA");
+        assert_eq!(m.keywords, "mid,docs");
     }
 }

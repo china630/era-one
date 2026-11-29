@@ -16,7 +16,7 @@ use tracing::info;
 use uuid::Uuid;
 
 use crate::canonical::to_canonical_json;
-use crate::convert::{export_docx, export_odt, export_rtf, import_docx};
+use crate::convert::{export_docx, export_odt, export_pdf, export_rtf, import_docx, import_odt, looks_like_odt};
 use crate::model::EradDocument;
 use crate::persist::PgPersist;
 use crate::sync::{apply_op, DocOp, OpLog};
@@ -121,16 +121,24 @@ pub struct SessionStore {
     pub tenants: HashMap<String, String>,
 }
 
+/// ADR-0028 Class B — OpLog + insert OT lite.
+pub const SYNC_CLASS: &str = "B";
+pub const SYNC_MODE: &str = "oplog-insert-ot-lite";
+
 #[derive(Serialize)]
 pub struct Health {
     pub status: &'static str,
     pub service: &'static str,
     pub persistence: &'static str,
+    pub sync_mode: &'static str,
+    pub sync_class: &'static str,
 }
 
 #[derive(Serialize)]
 pub struct CreateDocResponse {
     pub drive_object_id: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -139,6 +147,9 @@ pub struct CreateDocRequest {
     pub user_id: Option<String>,
     pub name: Option<String>,
     pub folder_id: Option<String>,
+    /// Optional seed body (templates / New from template).
+    #[serde(default)]
+    pub document: Option<EradDocument>,
 }
 
 pub fn router(state: AppState) -> Router {
@@ -151,6 +162,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/docs/:id/export/docx", post(export_doc))
         .route("/api/v1/docs/:id/export/rtf", post(export_rtf_doc))
         .route("/api/v1/docs/:id/export/odt", post(export_odt_doc))
+        .route("/api/v1/docs/:id/export/pdf", post(export_pdf_doc))
+        .route("/api/v1/docs/:id/export/pdf/drive", post(export_pdf_to_drive))
+        .route("/api/v1/docs/:id/sign", post(sign_doc))
+        .route("/api/v1/docs/:id/verify-seal", post(verify_seal_doc))
         .route("/api/v1/docs/:id/snapshot", post(snapshot))
         .route("/api/v1/docs/:id/sync", get(sync_ws))
         .with_state(state)
@@ -166,6 +181,8 @@ async fn healthz(State(state): State<AppState>) -> Json<Health> {
         status: "ok",
         service: "era-docs-engine",
         persistence,
+        sync_mode: SYNC_MODE,
+        sync_class: SYNC_CLASS,
     })
 }
 
@@ -335,7 +352,7 @@ async fn create_doc(
     check_license(&state)?;
     let p = require_principal(&state, &headers)?;
     let name = req.name.unwrap_or_else(|| "document.erad".to_string());
-    let doc = EradDocument::empty();
+    let doc = req.document.unwrap_or_else(EradDocument::empty);
     let json = to_canonical_json(&doc).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let id = state
         .storage
@@ -346,6 +363,7 @@ async fn create_doc(
     state.init_session(&p.tenant_id, &id, doc).await?;
     Ok(Json(CreateDocResponse {
         drive_object_id: id,
+        warnings: vec![],
     }))
 }
 
@@ -395,7 +413,19 @@ async fn import_doc(
     let data = base64::engine::general_purpose::STANDARD
         .decode(body.docx_base64.as_bytes())
         .map_err(|_| StatusCode::BAD_REQUEST)?;
-    let doc = import_docx(&data).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let doc = if looks_like_odt(&data) {
+        import_odt(&data).map_err(|_| StatusCode::BAD_REQUEST)?
+    } else {
+        import_docx(&data).map_err(|_| StatusCode::BAD_REQUEST)?
+    };
+    let mut warnings = Vec::new();
+    if doc.legacy_features_dropped {
+        warnings.push(
+            "Some legacy Word/OOXML features were simplified or dropped on import.".into(),
+        );
+    } else {
+        warnings.push("Import completed. Complex Word features may still differ from Word.".into());
+    }
     let name = unique_import_erad_name(body.name.as_deref());
     let json = to_canonical_json(&doc).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let id = state
@@ -407,6 +437,7 @@ async fn import_doc(
     state.init_session(&p.tenant_id, &id, doc).await?;
     Ok(Json(CreateDocResponse {
         drive_object_id: id,
+        warnings,
     }))
 }
 
@@ -438,7 +469,7 @@ async fn get_doc(
     headers: HeaderMap,
     Path(id): Path<String>,
     Query(q): Query<IntentQuery>,
-) -> Result<Json<EradDocument>, StatusCode> {
+) -> Result<axum::response::Response, StatusCode> {
     check_license(&state)?;
     let p = require_principal(&state, &headers)?;
     // When Comms deep-link intent params are present, verify HMAC before open (AC-O8).
@@ -451,7 +482,16 @@ async fn get_doc(
         }
     }
     let doc = state.document_for(&id, &p.user_id, &p.tenant_id).await?;
-    Ok(Json(doc))
+    let mut resp = Json(doc).into_response();
+    resp.headers_mut().insert(
+        axum::http::header::HeaderName::from_static("x-era-docs-sync-mode"),
+        axum::http::HeaderValue::from_static(SYNC_MODE),
+    );
+    resp.headers_mut().insert(
+        axum::http::header::HeaderName::from_static("x-era-docs-sync-class"),
+        axum::http::HeaderValue::from_static(SYNC_CLASS),
+    );
+    Ok(resp)
 }
 
 async fn export_doc(
@@ -509,6 +549,103 @@ async fn export_odt_doc(
         )],
         bytes,
     ))
+}
+
+async fn export_pdf_doc(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<(StatusCode, [(axum::http::header::HeaderName, &'static str); 1], Vec<u8>), StatusCode>
+{
+    check_license(&state)?;
+    let p = require_principal(&state, &headers)?;
+    let doc = state.document_for(&id, &p.user_id, &p.tenant_id).await?;
+    let bytes = export_pdf(&doc).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok((
+        StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "application/pdf")],
+        bytes,
+    ))
+}
+
+/// R03: Save rendered PDF as a Drive object (fail-closed without auth).
+async fn export_pdf_to_drive(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    check_license(&state)?;
+    let p = require_principal(&state, &headers)?;
+    let doc = state.document_for(&id, &p.user_id, &p.tenant_id).await?;
+    let bytes = export_pdf(&doc).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let name = format!("{id}.pdf");
+    let put = state
+        .storage
+        .put(&p.tenant_id, &p.user_id, &name, &bytes, None)
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    Ok(Json(serde_json::json!({
+        "drive_object_id": put.id,
+        "name": name,
+        "bytes": bytes.len(),
+    })))
+}
+
+fn lab_signing_key() -> era_office_sign::LocalDevEd25519 {
+    // Deterministic lab seed (not a production secret) — air-gap LocalDev only.
+    let mut seed = [0u8; 32];
+    seed[..12].copy_from_slice(b"era-lab-sign");
+    era_office_sign::LocalDevEd25519::from_seed(seed)
+}
+
+async fn sign_doc(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    check_license(&state)?;
+    let p = require_principal(&state, &headers)?;
+    let mut doc = state.document_for(&id, &p.user_id, &p.tenant_id).await?;
+    let payload = serde_json::to_vec(&doc).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let provider = lab_signing_key();
+    use era_office_sign::SignProvider;
+    let bundle = provider
+        .sign(&payload)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    doc.seal = Some(serde_json::to_value(&bundle).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?);
+    // Persist into session
+    {
+        let mut store = state.sessions.lock().await;
+        store.docs.insert(id.clone(), doc.clone());
+    }
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "provider": bundle.provider,
+        "seal": bundle,
+        "note": "ADR-0030 LocalDev Ed25519 — not CryptoPro"
+    })))
+}
+
+async fn verify_seal_doc(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, StatusCode> {
+    check_license(&state)?;
+    let p = require_principal(&state, &headers)?;
+    let doc = state.document_for(&id, &p.user_id, &p.tenant_id).await?;
+    let Some(seal_v) = doc.seal.clone() else {
+        return Ok(Json(serde_json::json!({ "ok": false, "reason": "no seal" })));
+    };
+    let bundle: era_office_sign::SignatureBundle =
+        serde_json::from_value(seal_v).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let mut check = doc.clone();
+    check.seal = None;
+    let payload = serde_json::to_vec(&check).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    match era_office_sign::verify_bundle(&payload, &bundle) {
+        Ok(()) => Ok(Json(serde_json::json!({ "ok": true, "provider": bundle.provider }))),
+        Err(_) => Ok(Json(serde_json::json!({ "ok": false, "reason": "verify failed" }))),
+    }
 }
 
 async fn snapshot(

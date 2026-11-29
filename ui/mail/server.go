@@ -47,7 +47,7 @@ func NewServer(d DriveClient) *Server {
 func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/mail/healthz", s.healthz)
 	mux.HandleFunc("/mail/callback", s.callback)
-	mux.HandleFunc("/mail/api/policy", s.proxyPolicy)
+	mux.HandleFunc("/mail/api/policy", s.withJWT(s.proxyPolicy))
 	mux.HandleFunc("/mail/api/mailbox", s.withJWT(s.proxyMailbox))
 	mux.HandleFunc("/mail/api/message", s.withJWT(s.proxyMessage))
 	mux.HandleFunc("/mail/api/messages", s.withJWT(s.proxyMessages))

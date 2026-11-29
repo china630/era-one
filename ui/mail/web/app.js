@@ -50,7 +50,7 @@
     EraChrome.ensureOfficeTopbarSwitcher();
   }
 
-  loadPolicy(tenant);
+  loadPolicy(tenant, token);
 
   loadMailbox(email, token);
 
@@ -136,9 +136,13 @@
 
 
 
-  async function loadPolicy(tenant) {
+  async function loadPolicy(tenant, token) {
 
-    const resp = await fetch('/mail/api/policy?tenant_id=' + tenant);
+    const resp = await fetch('/mail/api/policy?tenant_id=' + tenant, {
+
+      headers: { Authorization: 'Bearer ' + token },
+
+    });
 
     if (!resp.ok) return;
 

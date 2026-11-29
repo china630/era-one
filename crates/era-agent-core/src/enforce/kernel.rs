@@ -1,4 +1,10 @@
 //! Kernel hook interface stub (lab). Full minifilter/WHQL is out of Phase 2 claim.
+//!
+//! # Minifilter contract (CD-C-03 / AC-E4)
+//! When a WHQL-signed driver ships, `probe_kernel_hook` should return a dedicated
+//! status (not `Unavailable`) and `BlockResult.effect` may become an OS-level block
+//! label. Until then: never claim OS kill from `blocked=true` alone — require
+//! `effect` + `kernel_hook` (see `docs/ERA-Manage-WHQL-Program.md` if present).
 
 /// Status of the OS kernel enforcement hook.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

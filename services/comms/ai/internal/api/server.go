@@ -56,11 +56,13 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 		mode = "heuristic"
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"status":   "ok",
-		"service":  "era-comms-ai",
-		"model":    model,
-		"mode":     mode,
-		"degraded": degraded,
+		"status":     "ok",
+		"service":    "era-comms-ai",
+		"model":      model,
+		"mode":       mode,
+		"degraded":   degraded,
+		"cloud_http": false,
+		"ollama":     os.Getenv("ERA_OLLAMA_URL") != "",
 	})
 }
 

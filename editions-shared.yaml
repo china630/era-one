@@ -25,10 +25,13 @@ editions:
 
   era-sign:
     title: ERA Sign
+    # Honesty 2026-08-06: LocalDev Ed25519 lab path in Docs (ADR-0030 / PAPER-07) is in-repo;
+    # partner ASAN/SİMA / CryptoPro production remains roadmap (see runbooks/Office-Sign-Partner-Broker.md).
     status: roadmap
     license_module: { name: platform-sign, exists: false }
     description: >
-      Электронная подпись (ASAN Imza, SİMA): browser, desktop helper, mobile (roadmap).
+      Электронная подпись: lab LocalDev Ed25519 in Documents (ADR-0030);
+      production ASAN Imza / SİMA / CryptoPro via partner broker (roadmap).
       Platform/signing; UI в Documents и Mail.
     services: [platform-signing]
     consumers: [era-office, era-communications]

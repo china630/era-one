@@ -36,3 +36,4 @@ Flags:
 - Prefer these scripts over inventing ad-hoc commands.
 - Air-gap: do not phone home; scanners run offline/local.
 - After FAIL: fix or demote Matrix Scaffold to 🟡 — do not greenwash.
+- Security program: `docs/security/ERA-Security-Quality-Program.md` · `scripts/run-sast.ps1` · `scripts/run-dast-lab.ps1`

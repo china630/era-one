@@ -29,6 +29,9 @@ func TestHealthzAndAutodiscoverGolden(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `"upstream_mode":"stub"`) {
 		t.Fatalf("want upstream_mode=stub in healthz: %s", rec.Body.String())
 	}
+	if !strings.Contains(rec.Body.String(), `"max_body_mb":100`) {
+		t.Fatalf("want max_body_mb in healthz: %s", rec.Body.String())
+	}
 
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodGet, "/autodiscover/autodiscover.xml?email=alice@mail.gov.az", nil)

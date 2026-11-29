@@ -3,6 +3,8 @@ package mail
 import (
 	"testing"
 	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
 func TestValidateTokenOK(t *testing.T) {
@@ -50,5 +52,19 @@ func TestValidateTokenMissingClaims(t *testing.T) {
 	}
 	if _, err := ValidateToken(raw, secret); err == nil {
 		t.Fatal("expected missing tenant_id error")
+	}
+}
+
+func TestValidateTokenMissingExp(t *testing.T) {
+	secret := []byte("test-secret")
+	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"sub": "u-alice", "email": "alice@mail.gov.az", "tenant_id": "t-demo",
+	})
+	raw, err := tok.SignedString(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ValidateToken(raw, secret); err == nil {
+		t.Fatal("expected missing exp error")
 	}
 }

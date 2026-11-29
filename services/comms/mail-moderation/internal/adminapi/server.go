@@ -242,6 +242,9 @@ func (s *Server) handleHoldsList(w http.ResponseWriter, r *http.Request) {
 	if l, ok := s.Engine.Holds.(hold.Lister); ok {
 		list = l.ListPending()
 	}
+	if list == nil {
+		list = []hold.Record{}
+	}
 	writeJSON(w, list)
 }
 
@@ -315,35 +318,46 @@ func (s *Server) handleUI(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	nRules := len(s.Rules)
 	s.mu.Unlock()
-	var pending int
+	var pending []hold.Record
 	if s.Engine != nil {
 		if l, ok := s.Engine.Holds.(hold.Lister); ok {
-			pending = len(l.ListPending())
+			pending = l.ListPending()
 		}
 	}
-	_ = uiTmpl.Execute(w, map[string]any{"Rules": nRules, "Pending": pending})
+	_ = uiTmpl.Execute(w, map[string]any{"Rules": nRules, "Pending": len(pending), "Holds": pending})
 }
 
 var uiTmpl = template.Must(template.New("ui").Parse(`<!doctype html>
 <html><head><meta charset="utf-8"><title>ERA Mail Moderation</title>
-<style>body{font-family:system-ui;margin:2rem;max-width:42rem}code{background:#f4f4f4;padding:.1rem .3rem}pre{background:#f8f8f8;padding:.75rem;overflow:auto}</style>
+<style>body{font-family:system-ui;margin:2rem;max-width:52rem}code{background:#f4f4f4;padding:.1rem .3rem}pre{background:#f8f8f8;padding:.75rem;overflow:auto}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:.4rem .5rem;text-align:left;font-size:.9rem}
+.btn{display:inline-block;margin-right:.35rem;padding:.25rem .55rem;border:1px solid #888;border-radius:4px;text-decoration:none;color:#111;background:#fff;cursor:pointer;font:inherit}
+.btn-ok{border-color:#0a7a3e;color:#0a7a3e}.btn-no{border-color:#a11;color:#a11}
+</style>
 </head><body>
 <h1>ERA Mail Moderation</h1>
 <p>Rules loaded: <b>{{.Rules}}</b> · Pending holds: <b>{{.Pending}}</b></p>
+<h2>Moderation queue (lab)</h2>
+{{if .Holds}}
+<table><thead><tr><th>ID</th><th>Sender</th><th>Subject</th><th>Actions</th></tr></thead><tbody>
+{{range .Holds}}<tr>
+<td><code>{{.ID}}</code></td><td>{{.Sender}}</td><td>{{.Subject}}</td>
+<td>
+<form method="post" action="/v1/moderation/holds/{{.ID}}?action=approve" style="display:inline"><button class="btn btn-ok" type="submit">Approve</button></form>
+<form method="post" action="/v1/moderation/holds/{{.ID}}?action=reject" style="display:inline"><button class="btn btn-no" type="submit">Reject</button></form>
+</td></tr>{{end}}
+</tbody></table>
+{{else}}<p><em>No pending holds.</em></p>{{end}}
+<p><a href="/v1/moderation/rules">Rules JSON</a> · <a href="/v1/moderation/holds">Holds JSON</a></p>
 <ul>
 <li><code>GET/PUT /v1/moderation/rules</code></li>
 <li><code>POST /v1/moderation/rules/import</code> (YAML)</li>
 <li><code>GET /v1/moderation/rules/export</code></li>
 <li><code>POST /v1/moderation/simulate</code> (JSON Message)</li>
 <li><code>GET /v1/moderation/holds</code></li>
-<li><code>POST /v1/moderation/holds/{id}?action=approve|reject|escalate</code> — force-release / escalate (mm.admin JWT)</li>
+<li><code>POST /v1/moderation/holds/{id}?action=approve|reject|escalate</code> — force-release (mm.admin JWT)</li>
 <li><code>POST /v1/moderation/hr/novices</code> {"sender","curator"}</li>
 </ul>
-<h2>Lab: force-release / escalate</h2>
-<pre>curl -X POST -H "Authorization: Bearer $MM_ADMIN_JWT" \
-  "$MM_API/v1/moderation/holds/$HOLD_ID?action=approve"
-curl -X POST -H "Authorization: Bearer $MM_ADMIN_JWT" \
-  "$MM_API/v1/moderation/holds/$HOLD_ID?action=escalate&amp;comment=L2"</pre>
 <p>IceWarp milter field path remains paused (partner). Native SMTP/milter lab only.</p>
 </body></html>`))
 

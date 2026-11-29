@@ -1,9 +1,8 @@
 //! DNS Trace collector — best-effort DnsEvent emitter (Resolve Phase 2).
 //!
-//! Windows: ETW DNS Client hook is lab/stub (no WHQL). Linux: stub samples.
-//! Core NDR tunnel heuristics remain in detection-engine.
-//!
-//! Emitter always labels `Source.environment = "mode=stub"` until a live hook ships.
+//! Default: `mode=stub` (synthetic sample, no kernel/ETW hook).
+//! Windows lab opt-in: `ERA_DNS_ETW_LAB=1` → `mode=etw_lab` (still synthetic observation,
+//! distinct label until WHQL/ETW live path — CD-C-02).
 //! Query/answers are redacted before `pii_sanitized=true` (ADR-0009).
 
 use era_proto::{
@@ -13,8 +12,28 @@ use prost_types::Timestamp;
 use std::time::SystemTime;
 use ulid::Ulid;
 
-/// Emitter mode metadata (lab stub until WHQL/ETW live path).
-pub const DNS_EMITTER_MODE: &str = "mode=stub";
+/// Default emitter mode (all platforms without ETW lab flag).
+pub const DNS_EMITTER_MODE_STUB: &str = "mode=stub";
+
+/// Windows lab label when `ERA_DNS_ETW_LAB=1` (synthetic path, not WHQL driver).
+pub const DNS_EMITTER_MODE_ETW_LAB: &str = "mode=etw_lab";
+
+/// Back-compat alias — default stub mode.
+pub const DNS_EMITTER_MODE: &str = DNS_EMITTER_MODE_STUB;
+
+/// Resolve emitter mode from env + platform (CD-C-02).
+pub fn emitter_mode() -> &'static str {
+    let lab = std::env::var("ERA_DNS_ETW_LAB")
+        .map(|v| {
+            let t = v.trim().to_ascii_lowercase();
+            t == "1" || t == "true" || t == "yes"
+        })
+        .unwrap_or(false);
+    if lab && cfg!(target_os = "windows") {
+        return DNS_EMITTER_MODE_ETW_LAB;
+    }
+    DNS_EMITTER_MODE_STUB
+}
 
 /// Emitter config (tenant/node from agent).
 #[derive(Debug, Clone)]
@@ -25,6 +44,8 @@ pub struct DnsTraceConfig {
     pub agent_id: String,
     pub fixed_event_id: Option<[u8; 16]>,
     pub fixed_observed_at: Option<Timestamp>,
+    /// Override mode for tests; None → [`emitter_mode`].
+    pub mode_override: Option<String>,
 }
 
 impl Default for DnsTraceConfig {
@@ -36,6 +57,7 @@ impl Default for DnsTraceConfig {
             agent_id: "era-agent".into(),
             fixed_event_id: None,
             fixed_observed_at: None,
+            mode_override: None,
         }
     }
 }
@@ -76,6 +98,11 @@ pub fn emit_dns_event(obs: &DnsObservation, cfg: &DnsTraceConfig) -> Envelope {
     } else {
         Platform::Linux as i32
     };
+    let mode = cfg
+        .mode_override
+        .as_deref()
+        .unwrap_or_else(|| emitter_mode())
+        .to_string();
     let query = redact_hostname(&obs.query);
     let answers: Vec<String> = obs
         .answers
@@ -88,7 +115,7 @@ pub fn emit_dns_event(obs: &DnsObservation, cfg: &DnsTraceConfig) -> Envelope {
         observed_at,
         source: Some(Source {
             tenant_id: cfg.tenant_id.clone(),
-            environment: DNS_EMITTER_MODE.into(),
+            environment: mode,
             node_id: cfg.node_id.clone(),
             hostname: cfg.hostname.clone(),
             agent_id: cfg.agent_id.clone(),
@@ -136,12 +163,13 @@ mod tests {
             seconds: 1_700_000_000,
             nanos: 0,
         });
+        cfg.mode_override = Some(DNS_EMITTER_MODE_STUB.into());
         let env = emit_dns_event(&stub_sample_observation(), &cfg);
         assert_eq!(env.category, EventCategory::Dns as i32);
         assert!(env.pii_sanitized);
         assert_eq!(
             env.source.as_ref().unwrap().environment,
-            DNS_EMITTER_MODE
+            DNS_EMITTER_MODE_STUB
         );
         match env.payload.as_ref().unwrap() {
             envelope::Payload::Dns(d) => {
@@ -157,7 +185,25 @@ mod tests {
     #[test]
     fn stub_mode_is_explicit() {
         assert_eq!(DNS_EMITTER_MODE, "mode=stub");
-        let env = emit_dns_event(&stub_sample_observation(), &DnsTraceConfig::default());
+        let mut cfg = DnsTraceConfig::default();
+        cfg.mode_override = Some(DNS_EMITTER_MODE_STUB.into());
+        let env = emit_dns_event(&stub_sample_observation(), &cfg);
         assert_eq!(env.source.as_ref().unwrap().environment, "mode=stub");
+    }
+
+    #[test]
+    fn etw_lab_mode_distinct_from_stub() {
+        let mut stub = DnsTraceConfig::default();
+        stub.mode_override = Some(DNS_EMITTER_MODE_STUB.into());
+        let mut lab = DnsTraceConfig::default();
+        lab.mode_override = Some(DNS_EMITTER_MODE_ETW_LAB.into());
+        let a = emit_dns_event(&stub_sample_observation(), &stub);
+        let b = emit_dns_event(&stub_sample_observation(), &lab);
+        assert_eq!(a.source.as_ref().unwrap().environment, "mode=stub");
+        assert_eq!(b.source.as_ref().unwrap().environment, "mode=etw_lab");
+        assert_ne!(
+            a.source.as_ref().unwrap().environment,
+            b.source.as_ref().unwrap().environment
+        );
     }
 }

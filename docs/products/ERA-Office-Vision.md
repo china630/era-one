@@ -24,6 +24,8 @@
 
 Канон фаз, матрица фич и шаги **S0…S5 с подтверждением:** [`Office-Roadmap.md`](../Office-Roadmap.md).
 
+**После S5 (направление):** глубина сценариев на базе веб (`ui/*` + cores) с синхроном на Solo/Corporate desktop; приоритеты витрин — гос-тендер и Solo Store. Контроль: [`Office-Scenario-Depth-Control.md`](../Office-Scenario-Depth-Control.md) — без рассинхрона Browser↔Solo, без нового редактора.
+
 ---
 
 ## Издания и цены (EU list / user / year)
@@ -52,6 +54,22 @@ Drive **всегда включён** в Office Suite. Отдельная лиц
 ## Engine (ADR-0026)
 
 Native `.era-doc` / `.era-sheet` · CRDT co-editing · Rust OOXML I/O · zero GPL.
+
+### Sign (PAPER-07 / ADR-0030)
+
+In-repo **LocalDev Ed25519** seal on Documents (Platform endpoints + Solo lab key under app data).  
+**≠ CryptoPro / ASAN / SİMA production** — partner broker remains roadmap (`era-sign` in `editions-shared.yaml`).  
+Runbook: [`Office-Sign-Partner-Broker.md`](../runbooks/Office-Sign-Partner-Broker.md).
+
+### Hybrid Solo↔Drive (PAPER-09 / ADR-0031)
+
+v1 Save/Open Drive from File menu (Tauri); Class C unbound when no token/server. Continuous sync out of v1.
+
+### Automation / macros (ADR-0032)
+
+**VBA / ActiveX runtime = never** (security + air-gap).  
+Enterprise path: **hybrid migration** `.xlsm` / `.docm` → Era Script (AST + Excel/Word EOM mapper + optional on-prem LLM), target **80–90% LOC** on office-shaped macros — plan [`Office-Stage-Script-Migration-Master-Plan.md`](../Office-Stage-Script-Migration-Master-Plan.md) (Phases A–G in-repo).  
+Not claimed: execute legacy VBA inside ERA.
 
 ---
 

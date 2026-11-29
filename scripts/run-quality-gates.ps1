@@ -1,18 +1,20 @@
 #!/usr/bin/env pwsh
 # ERA One — local quality gates orchestrator
-# Refs: docs/products/ERA-Product-Acceptance-Standard.md · .cursor/skills/quality-gates
+# Refs: docs/security/ERA-Security-Quality-Program.md · Acceptance Standard §8.1
 param(
     [switch]$SkipAcceptance,
     [switch]$SkipLint,
     [switch]$SkipSecrets,
     [switch]$SkipVuln,
     [switch]$WithE2E,
-    [switch]$WithDepGraph
+    [switch]$WithDepGraph,
+    [switch]$WithSAST
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
+$GolangCIConfig = Join-Path $Root ".golangci.yml"
 
 $failed = New-Object System.Collections.Generic.List[string]
 
@@ -34,6 +36,22 @@ function Invoke-Step {
     }
 }
 
+function Invoke-GolangCI {
+    param([string]$WorkDir, [string]$Packages)
+    Push-Location $WorkDir
+    try {
+        if (Get-Command golangci-lint -ErrorAction SilentlyContinue) {
+            golangci-lint run --config $GolangCIConfig $Packages.Split(" ")
+        } else {
+            Write-Host "SKIP golangci-lint; go vet $Packages"
+            go vet ($Packages.Split(" "))
+        }
+        if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) { exit $LASTEXITCODE }
+    } finally {
+        Pop-Location
+    }
+}
+
 if (-not $SkipAcceptance) {
     Invoke-Step "acceptance-consistency" {
         & pwsh -NoProfile -File (Join-Path $Root "scripts\check-acceptance-consistency.ps1")
@@ -41,22 +59,24 @@ if (-not $SkipAcceptance) {
 }
 
 if (-not $SkipLint) {
-    Invoke-Step "go-lint (scoped)" {
-        if (Get-Command golangci-lint -ErrorAction SilentlyContinue) {
-            golangci-lint run ./services/platform/licensegate/... ./services/platform/httpserver/... ./services/comms/internal/httpauth/... ./services/ingest-gateway/internal/server/...
-        } else {
-            Write-Host "SKIP golangci-lint (not installed); go vet fallback"
-            go vet ./services/platform/licensegate/... ./services/comms/internal/httpauth/...
-        }
+    Invoke-Step "go-lint platform" {
+        Invoke-GolangCI (Join-Path $Root "services\platform") "./licensegate/... ./httpserver/..."
     }
-    Invoke-Step "rust-clippy (era-agent-core)" {
-        Push-Location (Join-Path $Root "crates\era-agent-core")
-        try {
-            cargo clippy --all-targets -- -A warnings 2>&1 | Out-Host
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        } finally {
-            Pop-Location
-        }
+    Invoke-Step "go-lint httpauth" {
+        Invoke-GolangCI (Join-Path $Root "services\comms\internal\httpauth") "./..."
+    }
+    Invoke-Step "go-lint ingest" {
+        Invoke-GolangCI (Join-Path $Root "services\ingest-gateway") "./internal/server/... ./internal/pipeline/..."
+    }
+    Invoke-Step "go-lint control-plane" {
+        Invoke-GolangCI (Join-Path $Root "services\control-plane") "./internal/api/... ./internal/rbac/..."
+    }
+    Invoke-Step "go-lint ui-mail" {
+        Invoke-GolangCI (Join-Path $Root "ui\mail") "./..."
+    }
+    Invoke-Step "rust-clippy (era-agent-core + era-license)" {
+        cargo clippy -p era-agent-core -p era-license --all-targets -- -A warnings 2>&1 | Out-Host
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
 }
 
@@ -65,24 +85,39 @@ if (-not $SkipSecrets) {
         if (Get-Command gitleaks -ErrorAction SilentlyContinue) {
             gitleaks detect --source "$Root" --config (Join-Path $Root ".gitleaks.toml") --no-git -v
         } else {
-            Write-Host "SKIP gitleaks (not installed locally; CI runs gitleaks-action)"
+            Write-Host "SKIP gitleaks (not installed locally; CI runs secrets job)"
         }
     }
 }
 
 if (-not $SkipVuln) {
-    Invoke-Step "govulncheck (scoped)" {
+    Invoke-Step "govulncheck (scoped modules)" {
         if (Get-Command govulncheck -ErrorAction SilentlyContinue) {
-            govulncheck ./services/platform/licensegate/... ./services/comms/internal/httpauth/...
+            Push-Location (Join-Path $Root "services\platform"); govulncheck ./licensegate/...; if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }; Pop-Location
+            Push-Location (Join-Path $Root "services\comms\internal\httpauth"); govulncheck ./...; if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }; Pop-Location
+            Push-Location (Join-Path $Root "services\ingest-gateway"); govulncheck ./internal/server/... ./internal/pipeline/...; if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }; Pop-Location
+            Push-Location (Join-Path $Root "services\control-plane"); govulncheck ./internal/api/... ./internal/rbac/...; if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }; Pop-Location
+            Push-Location (Join-Path $Root "ui\mail"); govulncheck ./...; if ($LASTEXITCODE -ne 0) { Pop-Location; exit $LASTEXITCODE }; Pop-Location
         } else {
             Write-Host "SKIP govulncheck (not installed; CI installs it)"
         }
     }
     Invoke-Step "cargo-deny advisories" {
         if (Get-Command cargo-deny -ErrorAction SilentlyContinue) {
-            cargo deny check advisories
+            cargo deny --config (Join-Path $Root "deny.toml") check advisories
         } else {
             Write-Host "SKIP cargo-deny (not installed; CI installs it)"
+        }
+    }
+}
+
+if ($WithSAST) {
+    Invoke-Step "semgrep ERA rules" {
+        if (Get-Command semgrep -ErrorAction SilentlyContinue) {
+            semgrep --config (Join-Path $Root ".semgrep") --error --quiet
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        } else {
+            Write-Host "SKIP semgrep (not installed); CI job sast-semgrep required"
         }
     }
 }

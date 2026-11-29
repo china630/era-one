@@ -23,7 +23,7 @@ Domain UI (редактор, inbox, SOC timeline) не переписываем 
 | **Control shell** | `ui/control-shell/web/` → `/control-assets/` | `ui/control/**` modules | SecOps / IT-Ops console |
 | **Login** | `office-shell` `login.html` + `login.css` | Office workspace `/login` | Account page (Google-like steps) |
 | **Mail UI** | `ui/mail/web/` | Comms webmail | **Нет shell** — inline styles, вне token-системы |
-| **Legacy Control pages** | `ui/observe`, `ui/cases`, `ui/pam`, … | старые entrypoints | Свои локальные `:root`, не через control-shell |
+| **Legacy Control pages** | deleted / edition stubs (SQ-4) | bookmarks → `/ui/control/*` | See `ui/LEGACY-UI.md` |
 
 ### 1.2 Зоны chrome — матрица «общее / своё»
 
@@ -259,7 +259,7 @@ Layout: Office остаётся **top icon nav**; Control — **left sidebar**.
 
 - `ui/shared-tokens/` SSOT; sync → office/control/mail `web/tokens/` via `scripts/sync-era-tokens.ps1`.  
 - Shell CSS imports tokens then keeps layout/components.  
-- Legacy `/ui/observe`, `/ui/pam`, … → `/ui/control/*` redirects in control-plane.  
+- Legacy `/ui/*` → `/ui/control/*` redirects; CP-only trees deleted; edition dirs are stubs (SQ-4 / SEC-008).  
 - ADR-0025 §6 updated.
 
 ---

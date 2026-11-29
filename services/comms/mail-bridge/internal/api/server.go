@@ -68,10 +68,11 @@ func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
 	} else if u := os.Getenv("ERA_BRIDGE_UPSTREAM"); u != "" {
 		mode = strings.ToLower(u)
 	}
-	writeJSON(w, map[string]string{
-		"status":         "ok",
-		"service":        serviceName,
-		"upstream_mode":  mode,
+	writeJSON(w, map[string]any{
+		"status":        "ok",
+		"service":       serviceName,
+		"upstream_mode": mode,
+		"max_body_mb":   proxy.MaxEWSBodyBytes / (1024 * 1024),
 	})
 }
 

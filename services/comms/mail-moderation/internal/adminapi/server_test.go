@@ -99,6 +99,53 @@ func TestHRNovices(t *testing.T) {
 	}
 }
 
+func TestUIHoldsQueue(t *testing.T) {
+	t.Setenv("ERA_MM_DEV", "1")
+	eng, tok := testEngine()
+	rec, err := eng.Holds.Put(hold.Record{Sender: "a@b.c", Subject: "held-msg", Raw: []byte("raw")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := adminapi.New(eng, tok)
+	mux := http.NewServeMux()
+	srv.Register(mux)
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/ui/", nil)
+	withAdminDEV(req)
+	mux.ServeHTTP(rr, req)
+	if rr.Code != 200 {
+		t.Fatalf("%d %s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	for _, want := range []string{"Moderation queue", rec.ID, "Approve", "Reject", "held-msg"} {
+		if !bytes.Contains([]byte(body), []byte(want)) {
+			t.Fatalf("UI missing %q", want)
+		}
+	}
+}
+
+func TestHoldsListAPI(t *testing.T) {
+	t.Setenv("ERA_MM_DEV", "1")
+	eng, tok := testEngine()
+	rec, err := eng.Holds.Put(hold.Record{Sender: "x@y.z", Subject: "q", Raw: []byte("r")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := adminapi.New(eng, tok)
+	mux := http.NewServeMux()
+	srv.Register(mux)
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/v1/moderation/holds", nil)
+	withAdminDEV(req)
+	mux.ServeHTTP(rr, req)
+	if rr.Code != 200 {
+		t.Fatalf("%d", rr.Code)
+	}
+	if !bytes.Contains(rr.Body.Bytes(), []byte(rec.ID)) {
+		t.Fatalf("holds list: %s", rr.Body.String())
+	}
+}
+
 func TestUI(t *testing.T) {
 	t.Setenv("ERA_MM_DEV", "1")
 	eng, tok := testEngine()

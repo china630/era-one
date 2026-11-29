@@ -1,5 +1,6 @@
-# Scoped lint for CI (ADR-0014 depguard — enable gradually).
+# Scoped lint for CI (ADR-0014 · SQ-1).
 # Format: golangci-lint v2 (Go 1.26+).
+# Security-oriented: staticcheck (all) covers many gosec-class issues; Semgrep adds ERA rules.
 version: "2"
 
 run:

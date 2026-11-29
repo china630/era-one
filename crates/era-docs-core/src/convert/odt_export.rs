@@ -88,17 +88,20 @@ fn list_style_name(block: &Block) -> &'static str {
     }
 }
 
-fn list_marker_prefix(block: &Block) -> &'static str {
+fn list_marker_prefix(block: &Block, ordered_n: u32) -> String {
     match block.list_marker {
-        Some(ListMarker::Circle) => "○ ",
-        Some(ListMarker::Square) => "■ ",
-        Some(ListMarker::Disc) => "• ",
-        Some(ListMarker::Decimal) => "1. ",
-        Some(ListMarker::LowerAlpha) => "a. ",
-        Some(ListMarker::LowerRoman) => "i. ",
+        Some(ListMarker::Circle) => "○ ".into(),
+        Some(ListMarker::Square) => "■ ".into(),
+        Some(ListMarker::Disc) => "• ".into(),
+        Some(ListMarker::Decimal) => format!("{ordered_n}. "),
+        Some(ListMarker::LowerAlpha) => {
+            let ch = char::from(b'a' + ((ordered_n.saturating_sub(1) % 26) as u8));
+            format!("{ch}. ")
+        }
+        Some(ListMarker::LowerRoman) => format!("{ordered_n}. "),
         None => match block.list_type {
-            Some(ListType::Ordered) => "1. ",
-            _ => "• ",
+            Some(ListType::Ordered) => format!("{ordered_n}. "),
+            _ => "• ".into(),
         },
     }
 }
@@ -154,6 +157,7 @@ fn image_placeholder(block: &Block, inlines: &str) -> String {
 
 fn build_content_xml(doc: &EradDocument) -> String {
     let mut body = String::new();
+    let mut ordered_n: u32 = 0;
     if !doc.header.text.is_empty() {
         body.push_str(&format!(
             r#"<text:p text:style-name="Header">{}</text:p>"#,
@@ -164,16 +168,25 @@ fn build_content_xml(doc: &EradDocument) -> String {
         let t = inlines_xml(block);
         match block.block_type {
             BlockType::PageBreak => {
+                ordered_n = 0;
                 body.push_str(
                     r#"<text:p text:style-name="Standard"><text:soft-page-break/></text:p>"#,
                 );
             }
             BlockType::SectionBreak => {
+                ordered_n = 0;
                 body.push_str(
                     r#"<text:p text:style-name="Standard">— Section break —</text:p><text:p text:style-name="Standard"><text:soft-page-break/></text:p>"#,
                 );
             }
+            BlockType::ColumnBreak => {
+                ordered_n = 0;
+                body.push_str(
+                    r#"<text:p text:style-name="Standard">— Column break —</text:p>"#,
+                );
+            }
             BlockType::Heading => {
+                ordered_n = 0;
                 let lvl = block.heading_level.max(1).min(6);
                 body.push_str(&format!(
                     r#"<text:h text:outline-level="{lvl}" text:style-name="Heading_20_{lvl}">{t}</text:h>"#
@@ -181,37 +194,70 @@ fn build_content_xml(doc: &EradDocument) -> String {
             }
             BlockType::ListItem => {
                 let style = list_style_name(block);
-                let prefix = list_marker_prefix(block);
+                let is_ordered = matches!(block.list_type, Some(ListType::Ordered))
+                    || matches!(
+                        block.list_marker,
+                        Some(
+                            ListMarker::Decimal
+                                | ListMarker::LowerAlpha
+                                | ListMarker::LowerRoman
+                        )
+                    );
+                if is_ordered {
+                    if block.list_restart || ordered_n == 0 {
+                        ordered_n = 1;
+                    } else {
+                        ordered_n += 1;
+                    }
+                } else {
+                    ordered_n = 0;
+                }
+                let level = block.list_level.min(8);
+                let indent = "&#160;".repeat((level * 2) as usize);
+                let prefix = list_marker_prefix(block, ordered_n.max(1));
                 body.push_str(&format!(
-                    r#"<text:list text:style-name="{style}"><text:list-item><text:p>{prefix}{t}</text:p></text:list-item></text:list>"#
+                    r#"<text:list text:style-name="{style}"><text:list-item><text:p>{indent}{prefix}{t}</text:p></text:list-item></text:list>"#
                 ));
             }
             BlockType::Footnote => {
+                ordered_n = 0;
                 body.push_str(&format!(
                     r#"<text:p text:style-name="Footnote"><text:span text:style-name="Emphasis">[{}]</text:span> {t}</text:p>"#,
                     xml_escape(block.bookmark_name.as_deref().unwrap_or("fn"))
                 ));
             }
+            BlockType::Endnote => {
+                ordered_n = 0;
+                body.push_str(&format!(
+                    r#"<text:p text:style-name="Endnote"><text:span text:style-name="Emphasis">[{}]</text:span> {t}</text:p>"#,
+                    xml_escape(block.bookmark_name.as_deref().unwrap_or("en"))
+                ));
+            }
             BlockType::Image => {
+                ordered_n = 0;
                 let alt = image_placeholder(block, &t);
                 body.push_str(&format!(
                     r#"<text:p text:style-name="Standard">{alt}</text:p>"#
                 ));
             }
             BlockType::Table => {
+                ordered_n = 0;
                 body.push_str(&table_xml(block));
             }
             BlockType::TextBox => {
+                ordered_n = 0;
                 body.push_str(&format!(
                     r#"<text:p text:style-name="Text_20_box">{t}</text:p>"#
                 ));
             }
             BlockType::Bookmark | BlockType::Toc => {
+                ordered_n = 0;
                 body.push_str(&format!(
                     r#"<text:p text:style-name="Standard">{t}</text:p>"#
                 ));
             }
             _ => {
+                ordered_n = 0;
                 let style = if block.style_name.as_deref() == Some("title") {
                     "Title"
                 } else {
@@ -286,6 +332,7 @@ pub fn export_odt(doc: &EradDocument) -> Result<Vec<u8>> {
     <style:style style:name="Header" style:family="paragraph" style:parent-style-name="Standard"/>
     <style:style style:name="Footer" style:family="paragraph" style:parent-style-name="Standard"/>
     <style:style style:name="Footnote" style:family="paragraph" style:parent-style-name="Standard"/>
+    <style:style style:name="Endnote" style:family="paragraph" style:parent-style-name="Standard"/>
     <style:style style:name="Text_20_box" style:family="paragraph" style:parent-style-name="Standard"/>
     <style:style style:name="Horizontal_20_Line" style:family="paragraph" style:parent-style-name="Standard">
       <style:paragraph-properties fo:border-bottom="0.74pt solid #000000" fo:padding-bottom="0.04in"/>
@@ -378,7 +425,15 @@ mod tests {
             image_url: None,
             bookmark_name: None,
             lang: None,
+            box_width_pct: None,
+            image_wrap: None,
+            image_width_pct: None,
             table_cells: None,
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
             inlines,
         }
     }

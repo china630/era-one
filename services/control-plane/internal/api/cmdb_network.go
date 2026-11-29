@@ -36,6 +36,10 @@ func (s *Server) handleCMDBNetworkAssets(w http.ResponseWriter, r *http.Request)
 		assets := networkreconcile.ListNetwork(st)
 		writeJSON(w, http.StatusOK, map[string]any{"assets": assets})
 	case http.MethodPost:
+		if !rbac.CanWriteCases(rbac.FromRequest(r)) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
 		var in networkreconcile.Input
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)

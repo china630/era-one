@@ -14,4 +14,7 @@ func TestTIOutboundGolden(t *testing.T) {
 	if HealthBForbiddenFields(a.PseudonymID) {
 		t.Fatal("pseudonym flagged as forbidden")
 	}
+	if a.Status != TIOutboundStatusStub {
+		t.Fatalf("status want stub got %q", a.Status)
+	}
 }

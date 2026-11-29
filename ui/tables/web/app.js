@@ -49,6 +49,7 @@ let sheetState = { cells: {} };
 let sheetTabNames = ['Sheet1'];
 let activeSheetIndex = 0;
 let ws = null;
+let sheetSyncMode = 'fan-out-last-write-lab';
 let activeAddr = 'A1';
 let editing = false;
 let freezeOn = false;
@@ -59,6 +60,12 @@ let filterText = '';
 /** @type {{ col: number, mode: string, value: string } | null} */
 let filterOpts = null;
 let sheetProtected = false;
+/** Block add/rename/delete sheet tabs when true (Wave TA lite). */
+let structureProtected = false;
+/** @type {Record<string, string>} name → A1:B2 */
+let namedRanges = {};
+/** Wave NX–NC: named formula aliases (≠ LAMBDA). */
+let namedFunctions = {};
 /** @type {{ c1: number, r1: number, c2: number, r2: number, key: string }[]} */
 let cellMerges = [];
 /** @type {string[]} A1:B2 strings */
@@ -427,6 +434,13 @@ function syncSheetTabsFromState(sheet) {
     activeSheetIndex = sheet.active_sheet;
   }
   if (typeof sheet.protected === 'boolean') sheetProtected = sheet.protected;
+  if (typeof sheet.structure_protected === 'boolean') structureProtected = sheet.structure_protected;
+  if (sheet.named_ranges && typeof sheet.named_ranges === 'object') {
+    namedRanges = Object.assign({}, sheet.named_ranges);
+  }
+  if (sheet.named_functions && typeof sheet.named_functions === 'object') {
+    namedFunctions = Object.assign({}, sheet.named_functions);
+  }
   if (typeof sheet.freeze_rows === 'number') freezeRows = sheet.freeze_rows;
   if (typeof sheet.freeze_cols === 'number') freezeCols = sheet.freeze_cols;
   if (Array.isArray(sheet.merges)) loadMergesFromList(sheet.merges);
@@ -438,10 +452,14 @@ function updateProtectUi() {
   const input = formulaInput;
   if (input) input.readOnly = sheetProtected;
   grid.classList.toggle('sheet-protected', sheetProtected);
+  const addTab = document.getElementById('addSheetTabBtn');
+  if (addTab) addTab.disabled = !!structureProtected;
   const meta = document.getElementById('sheetMeta');
   if (meta && sheetId) {
-    const base = meta.textContent.replace(/\s*·\s*Protected\s*$/, '');
-    meta.textContent = sheetProtected ? base + ' · Protected' : base;
+    let base = meta.textContent.replace(/\s*·\s*Protected\s*$/, '').replace(/\s*·\s*Structure locked\s*$/, '');
+    if (sheetProtected) base += ' · Protected';
+    if (structureProtected) base += ' · Structure locked';
+    meta.textContent = base;
   }
 }
 
@@ -550,6 +568,18 @@ function applySyncEnvelope(parsed) {
       sheetState.sheets[activeSheetIndex].scenarios = parsed.op.scenarios;
     }
   }
+  if (parsed.op && parsed.op.type === 'protect_structure') {
+    structureProtected = !!parsed.op.protected;
+    sheetState.structure_protected = structureProtected;
+  }
+  if (parsed.op && parsed.op.type === 'set_named_ranges') {
+    namedRanges = parsed.op.ranges || {};
+    sheetState.named_ranges = namedRanges;
+  }
+  if (parsed.op && parsed.op.type === 'set_named_functions') {
+    namedFunctions = parsed.op.functions || {};
+    sheetState.named_functions = namedFunctions;
+  }
   updateProtectUi();
   renderSheetTabs();
   applyFreezePanesStyles();
@@ -580,7 +610,10 @@ function paintCellTd(td, addr) {
   if (editing && addr === activeAddr && document.activeElement === td) return;
   const f = formulaFor(addr);
   const c = cellOf(addr);
-  td.textContent = displayFor(addr);
+  const showFormulas =
+    document.body.classList.contains('era-show-formulas') ||
+    (window.EraTablesWaveTA && EraTablesWaveTA.state && EraTablesWaveTA.state.showFormulas);
+  td.textContent = showFormulas && f ? f : displayFor(addr);
   td.classList.toggle('formula', !!f);
   td.classList.toggle('range-protected', isAddrRangeProtected(addr));
   const tip = c.note
@@ -626,6 +659,11 @@ function renderCellNotesRail() {
   }
 }
 
+const paintGridHooks = [];
+function addPaintHook(fn) {
+  if (typeof fn === 'function') paintGridHooks.push(fn);
+}
+
 function paintGridValues() {
   grid.querySelectorAll('td[data-addr]').forEach((td) => {
     paintCellTd(td, td.dataset.addr);
@@ -633,6 +671,11 @@ function paintGridValues() {
   syncFormulaBar();
   highlightActive();
   renderCellNotesRail();
+  paintGridHooks.forEach((fn) => {
+    try {
+      fn();
+    } catch (_) {}
+  });
 }
 
 function setCellStylePatch(patch) {
@@ -860,11 +903,34 @@ function endCellEditIfNeeded() {
   }
 }
 
+function applyPaintedStyleToAddr(addr) {
+  if (!paintedStyle || !addr) return false;
+  const prev = activeAddr;
+  activeAddr = addr;
+  setCellStylePatch({
+    bold: paintedStyle.bold,
+    align: paintedStyle.align || undefined,
+    wrap: paintedStyle.wrap,
+    border: paintedStyle.border,
+    font: paintedStyle.font || undefined,
+    font_size: paintedStyle.font_size || undefined,
+  });
+  activeAddr = prev;
+  paintedStyle = null;
+  if (formatPainterBtn) formatPainterBtn.classList.remove('active');
+  setAuthStatus('Format painted onto ' + addr, false);
+  return true;
+}
+
 function selectCellOnly(td, opts) {
   if (!td) return;
   const extend = !!(opts && opts.extend);
   const addr = td.dataset.addr;
   endCellEditIfNeeded();
+  if (paintedStyle && !extend) {
+    applyPaintedStyleToAddr(addr);
+    return;
+  }
   if (!extend) selAnchorAddr = addr;
   activeAddr = addr;
   editing = false;
@@ -1223,6 +1289,10 @@ function commitCell(addr, raw) {
   if (!sheetState.cells) sheetState.cells = {};
   sheetState.cells[addr] = { value: value || prev.value || '', formula };
   sendCell(addr, value, formula);
+  paintGridValues();
+  if (window.EraScenarioDepth && sheetId) {
+    EraScenarioDepth.saveDraft('tables', sheetId, sheetState);
+  }
   scheduleRefresh();
 }
 
@@ -1605,6 +1675,199 @@ function findNextCell() {
   setAuthStatus('Match ' + (findCellCursor + 1) + ' of ' + findCellMatches.length, false);
 }
 
+function replaceCellMatch(all, opts) {
+  opts = opts || {};
+  const findInput = document.getElementById('findCellInput');
+  const replaceInput = document.getElementById('replaceCellInput');
+  const q = (findInput && findInput.value ? findInput.value : '').trim();
+  const withText = replaceInput ? replaceInput.value || '' : '';
+  if (!q || !sheetId) {
+    setAuthStatus('Enter find text first', true);
+    return;
+  }
+  const matchCase = !!opts.matchCase;
+  const inFormulas = opts.inFormulas !== false;
+  const qCmp = matchCase ? q : q.toLowerCase();
+  const cells = sheetState.cells || {};
+  let n = 0;
+  const addrs = Object.keys(cells);
+  for (let i = 0; i < addrs.length; i++) {
+    const addr = addrs[i];
+    const c = cells[addr] || {};
+    const fields = [String(c.value || '')];
+    if (inFormulas && c.formula) fields.push(String(c.formula));
+    let hit = false;
+    let nextVal = c.value || '';
+    let nextFormula = c.formula || '';
+    for (let fi = 0; fi < fields.length; fi++) {
+      const val = fields[fi];
+      const hay = matchCase ? val : val.toLowerCase();
+      if (!hay.includes(qCmp)) continue;
+      hit = true;
+      const next = all ? val.split(q).join(withText) : val.replace(q, withText);
+      if (fi === 0 || !c.formula) nextVal = next;
+      else nextFormula = next;
+    }
+    if (!hit) continue;
+    commitCell(addr, nextFormula || nextVal);
+    n++;
+    if (!all) break;
+  }
+  lastFindCellQ = '';
+  setAuthStatus(n ? 'Replaced ' + n + ' cell(s)' : 'No matches', !n);
+  if (window.EraScenarioDepth) {
+    EraScenarioDepth.saveDraft('tables', sheetId, sheetState);
+  }
+}
+
+function replaceCellDeep(all) {
+  void (async () => {
+    const matchCase = await EraOfficeShell.confirmAction({
+      title: 'Find and replace',
+      message: 'Match case when replacing in values and formulas?',
+      okLabel: 'Match case',
+      cancelLabel: 'Ignore case',
+    });
+    replaceCellMatch(all, { matchCase: !!matchCase, inFormulas: true });
+  })();
+}
+
+/** Internal clip buffer for copy/paste variants (Wave TA). */
+let clipBuffer = null;
+
+function storeClipFromSelection() {
+  const range = currentSelectionRange();
+  if (!range || !sheetId) return;
+  const formulas = [];
+  const styles = [];
+  for (let r = range.r1; r <= range.r2; r++) {
+    for (let c = range.c1; c <= range.c2; c++) {
+      const addr = makeAddr(c, r);
+      const cell = cellOf(addr);
+      formulas.push(cell.formula || cell.value || displayFor(addr));
+      styles.push({
+        bold: !!cell.bold,
+        align: cell.align || '',
+        wrap: !!cell.wrap,
+        border: !!cell.border,
+        format: cell.format || '',
+        font: cell.font || '',
+        font_size: cell.font_size || 0,
+      });
+    }
+  }
+  clipBuffer = { range, formulas, styles, anchor: makeAddr(range.c1, range.r1) };
+  setAuthStatus('Copied ' + formulas.length + ' cell(s) to internal buffer', false);
+}
+
+function pasteFormulasFromClip() {
+  if (!clipBuffer || !sheetId) {
+    setAuthStatus('Copy a range first (Ctrl+C)', true);
+    return;
+  }
+  const p = parseAddr(activeAddr);
+  if (!p) return;
+  const src = clipBuffer;
+  let i = 0;
+  for (let r = 0; r <= src.range.r2 - src.range.r1; r++) {
+    for (let c = 0; c <= src.range.c2 - src.range.c1; c++) {
+      const addr = makeAddr(p.col + c, p.row + r);
+      commitCell(addr, src.formulas[i] || '');
+      i++;
+    }
+  }
+  setAuthStatus('Pasted formulas from buffer', false);
+}
+
+function pasteFormatsFromClip() {
+  if (!clipBuffer || !sheetId) {
+    setAuthStatus('Copy a range first (Ctrl+C)', true);
+    return;
+  }
+  const p = parseAddr(activeAddr);
+  if (!p) return;
+  const src = clipBuffer;
+  let i = 0;
+  for (let r = 0; r <= src.range.r2 - src.range.r1; r++) {
+    for (let c = 0; c <= src.range.c2 - src.range.c1; c++) {
+      const addr = makeAddr(p.col + c, p.row + r);
+      const st = src.styles[i] || {};
+      activeAddr = addr;
+      setCellStylePatch({
+        bold: st.bold,
+        align: st.align || undefined,
+        wrap: st.wrap,
+        border: st.border,
+      });
+      if (st.format) setNumberFormat(st.format);
+      i++;
+    }
+  }
+  setAuthStatus('Pasted formats from buffer', false);
+}
+
+function persistNamedRanges() {
+  sheetState.named_ranges = namedRanges;
+  sendSheetOp({ type: 'set_named_ranges', ranges: namedRanges });
+}
+
+function persistNamedFunctions() {
+  sheetState.named_functions = namedFunctions;
+  sendSheetOp({ type: 'set_named_functions', functions: namedFunctions });
+}
+
+async function createSheetFromTemplate() {
+  if (!window.EraScenarioDepth) {
+    setAuthStatus('Templates helper not loaded', true);
+    return;
+  }
+  const man = await EraScenarioDepth.loadManifest();
+  const list = (man.templates || []).filter((t) => t.kind === 'tables');
+  if (!list.length) {
+    setAuthStatus('No sheet templates', true);
+    return;
+  }
+  const labels = list.map((t, i) => i + 1 + '. ' + t.title).join('\n');
+  const pick = prompt('New from template:\n' + labels + '\n\nEnter number:', '1');
+  const idx = parseInt(pick, 10) - 1;
+  if (!(idx >= 0 && idx < list.length)) return;
+  const entry = list[idx];
+  const loaded = await EraScenarioDepth.loadTemplate(entry);
+  const { tenantId, userId } = identity();
+  const name = entry.title + '-' + Date.now() + '.erat';
+  const res = await officeFetch('/api/v1/tables', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      tenant_id: tenantId,
+      user_id: userId,
+      name,
+      sheet: loaded.data,
+    }),
+  });
+  if (!res.ok) {
+    setAuthStatus('Create from template failed: ' + res.status, true);
+    return;
+  }
+  const data = await res.json();
+  location.href = '/tables/' + data.drive_object_id;
+}
+
+function openRecentSheets() {
+  if (!window.EraScenarioDepth) return;
+  const items = EraScenarioDepth.listRecent(12).filter((x) => x.kind === 'tables');
+  if (!items.length) {
+    setAuthStatus('No recent sheets', true);
+    return;
+  }
+  const labels = items.map((it, i) => i + 1 + '. ' + (it.title || it.id)).join('\n');
+  const pick = prompt('Open recent:\n' + labels + '\n\nEnter number:', '1');
+  const idx = parseInt(pick, 10) - 1;
+  if (!(idx >= 0 && idx < items.length)) return;
+  const it = items[idx];
+  location.href = it.href || '/tables/' + it.id;
+}
+
 async function renameActiveSheetTab() {
   if (!sheetId) return;
   const cur = sheetTabNames[activeSheetIndex] || 'Sheet';
@@ -1619,8 +1882,24 @@ async function renameActiveSheetTab() {
   renderSheetTabs();
 }
 
-function drawBarChart(host, range, vals, chartType) {
-  const type = String(chartType || 'bar').toLowerCase() === 'line' ? 'line' : 'bar';
+function drawBarChart(host, range, vals, chartType, chartMeta) {
+  const ch = Object.assign(
+    {
+      chart_type: chartType || 'bar',
+      range: String(range || '').toUpperCase(),
+      title: '',
+      legend: true,
+      x_label: '',
+      y_label: '',
+      series: [],
+    },
+    chartMeta || {}
+  );
+  if (window.EraChartPaper05 && window.EraChartPaper05.render) {
+    window.EraChartPaper05.render(host, ch, { vals: vals, label: ch.range });
+    return;
+  }
+  const type = String(ch.chart_type || 'bar').toLowerCase() === 'line' ? 'line' : 'bar';
   if (!vals || !vals.length) {
     host.innerHTML =
       '<div class="era-chart-card"><div class="era-chart-card-head"><strong>Chart</strong>' +
@@ -1798,6 +2077,18 @@ function clearSheetCharts() {
   setAuthStatus('Chart cleared', false);
 }
 
+function persistChart(ch, collected) {
+  const host = document.getElementById('chartHost');
+  if (host && window.EraChartPaper05 && window.EraChartPaper05.render) {
+    window.EraChartPaper05.render(host, ch, collected);
+  }
+  const charts = [ch];
+  if (sheetState.sheets && sheetState.sheets[activeSheetIndex]) {
+    sheetState.sheets[activeSheetIndex].charts = charts;
+  }
+  sendSheetOp({ type: 'set_charts', charts });
+}
+
 function restoreCharts(charts) {
   const host = document.getElementById('chartHost');
   if (!host) return;
@@ -1812,7 +2103,7 @@ function restoreCharts(charts) {
     drawSparklineSvg(host, ch.range || collected.label, collected.vals);
     return;
   }
-  drawBarChart(host, ch.range || collected.label, collected.vals, ch.chart_type || 'bar');
+  drawBarChart(host, ch.range || collected.label, collected.vals, ch.chart_type || 'bar', ch);
 }
 
 async function renderLiteChart() {
@@ -1824,6 +2115,8 @@ async function renderLiteChart() {
     options: [
       { value: 'bar', label: 'Bar chart', hint: 'Compare values side by side' },
       { value: 'line', label: 'Line chart', hint: 'Trends across points' },
+      { value: 'pie', label: 'Pie chart', hint: 'Share of total' },
+      { value: 'combo', label: 'Combo chart', hint: 'Bars + line overlay' },
     ],
     value: 'bar',
   });
@@ -1844,8 +2137,35 @@ async function renderLiteChart() {
     setAuthStatus('No numeric values in range', true);
     return;
   }
-  drawBarChart(host, range.toUpperCase(), collected.vals, kind);
-  const charts = [{ chart_type: kind, range: range.toUpperCase(), title: '' }];
+  const title = await EraOfficeShell.promptText({
+    title: 'Chart title',
+    label: 'Title (optional)',
+    value: '',
+  });
+  if (title == null) return;
+  const xLabel = await EraOfficeShell.promptText({
+    title: 'Axis labels',
+    label: 'X axis label (optional)',
+    value: '',
+  });
+  if (xLabel == null) return;
+  const yLabel = await EraOfficeShell.promptText({
+    title: 'Axis labels',
+    label: 'Y axis label (optional)',
+    value: '',
+  });
+  if (yLabel == null) return;
+  const chartSpec = {
+    chart_type: kind,
+    range: range.toUpperCase(),
+    title: String(title).trim(),
+    legend: true,
+    x_label: String(xLabel).trim(),
+    y_label: String(yLabel).trim(),
+    series: [],
+  };
+  drawBarChart(host, chartSpec.range, collected.vals, kind, chartSpec);
+  const charts = [chartSpec];
   if (sheetState.sheets && sheetState.sheets[activeSheetIndex]) {
     sheetState.sheets[activeSheetIndex].charts = charts;
   }
@@ -2414,6 +2734,29 @@ async function exportOds() {
   setAuthStatus('ODS export ready', false);
 }
 
+async function exportPdf() {
+  if (!sheetId) {
+    setAuthStatus('Open a sheet first', true);
+    return;
+  }
+  setAuthStatus('Exporting PDF…', false);
+  const res = await officeFetch('/api/v1/tables/' + encodeURIComponent(sheetId) + '/export/pdf', {
+    method: 'POST',
+    headers: authHeaders(),
+  });
+  if (!res.ok) {
+    setAuthStatus('PDF export failed: ' + res.status, true);
+    return;
+  }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (sheetId || 'export') + '.pdf';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  setAuthStatus('PDF ready (charts skipped — on-screen SVG honesty)', false);
+}
+
 function sortActiveColumn(ascending) {
   if (!sheetId) {
     setAuthStatus('Open a sheet first', true);
@@ -2554,6 +2897,7 @@ function connectSync(id) {
   ws.onopen = () => {
     console.debug('tables sync connected');
     startPresenceHeartbeat();
+    setAuthStatus('Co-edit: fan-out / last-write lab (not Excel OT)', false);
   };
   ws.onerror = (e) => console.warn('tables sync error', e);
   ws.onclose = () => stopPresenceHeartbeat();
@@ -2566,6 +2910,18 @@ function connectSync(id) {
       const parsed = JSON.parse(ev.data);
       if (parsed.type === 'presence') {
         updatePresencePeers(parsed.peers);
+        return;
+      }
+      if (parsed.type === 'sync_mode' && parsed.mode) {
+        sheetSyncMode = parsed.mode;
+        const cls = parsed.sync_class || 'A';
+        if (window.EraCollabHonesty) {
+          EraCollabHonesty.applyToElement(document.getElementById('teBanner'), cls);
+        }
+        setAuthStatus(
+          'Co-edit: ' + sheetSyncMode.replace(/-/g, ' ') + ' (Class ' + cls + ', not Excel OT)',
+          false
+        );
         return;
       }
       if (parsed.type === 'presence_cell') {
@@ -2628,6 +2984,12 @@ async function loadSheet(id, quiet) {
     return;
   }
   const sheet = await res.json();
+  const modeHdr = res.headers.get('x-era-tables-sync-mode');
+  if (modeHdr) sheetSyncMode = modeHdr;
+  const classHdr = res.headers.get('x-era-tables-sync-class') || 'A';
+  if (window.EraCollabHonesty) {
+    EraCollabHonesty.applyToElement(document.getElementById('teBanner'), classHdr);
+  }
   sheetState = sheet;
   sheetId = id;
   syncSheetTabsFromState(sheet);
@@ -2668,6 +3030,54 @@ async function loadSheet(id, quiet) {
     sheet.sheets && sheet.sheets[sheet.active_sheet != null ? sheet.active_sheet : activeSheetIndex];
   if (tab && Array.isArray(tab.charts)) restoreCharts(tab.charts);
   updateSheetStats();
+  if (!quiet && window.EraScenarioDepth) {
+    EraScenarioDepth.pushRecent({
+      kind: 'tables',
+      id: id,
+      title: sheet.name || id,
+      href: '/tables/' + id,
+    });
+    try {
+      const w = JSON.parse(sessionStorage.getItem('era_import_warnings') || 'null');
+      if (w && Array.isArray(w.warnings) && w.warnings.length) {
+        sessionStorage.removeItem('era_import_warnings');
+        const host = document.querySelector('main.era-main') || document.body;
+        EraScenarioDepth.showCompatReport(host, w.warnings);
+      }
+    } catch (_) {}
+    const draft = EraScenarioDepth.loadDraft('tables', id);
+    if (draft && draft.payload) {
+      const host = document.querySelector('main.era-main') || document.body;
+      EraScenarioDepth.showBanner(host, {
+        message:
+          'Found a local sheet draft from ' +
+          EraScenarioDepth.formatRecentTime(draft.savedAt) +
+          '. Restore?',
+        actions: [
+          {
+            label: 'Restore',
+            onClick: function () {
+              sheetState = draft.payload;
+              syncSheetTabsFromState(sheetState);
+              renderSheetTabs();
+              paintGridValues();
+              setAuthStatus('Draft restored', false);
+              const b = host.querySelector('.era-sd-banner');
+              if (b) b.remove();
+            },
+          },
+          {
+            label: 'Discard',
+            onClick: function () {
+              EraScenarioDepth.clearDraft('tables', id);
+              const b = host.querySelector('.era-sd-banner');
+              if (b) b.remove();
+            },
+          },
+        ],
+      });
+    }
+  }
 }
 
 function updateSheetStats() {
@@ -2846,8 +3256,15 @@ if (formatPainterBtn) {
   formatPainterBtn.onclick = () => {
     if (!activeAddr) return;
     const c = cellOf(activeAddr);
-    paintedStyle = { bold: !!c.bold, align: c.align || '', wrap: !!c.wrap, border: !!c.border };
-    setAuthStatus('Format painter: click a target cell, then apply via Bold/Align', false);
+    paintedStyle = {
+      bold: !!c.bold,
+      align: c.align || '',
+      wrap: !!c.wrap,
+      border: !!c.border,
+      font: c.font || '',
+      font_size: c.font_size || 0,
+    };
+    setAuthStatus('Format painter: click target cell to apply', false);
     formatPainterBtn.classList.add('active');
   };
 }
@@ -2965,6 +3382,10 @@ document.getElementById('insertRowBtn').onclick = () => insertRowAtActive();
 document.getElementById('freezeBtn').onclick = () => toggleFreeze();
 document.getElementById('sortColBtn').onclick = () => sortActiveColumn(true);
 document.getElementById('findCellBtn').onclick = () => findNextCell();
+const replaceCellBtn = document.getElementById('replaceCellBtn');
+if (replaceCellBtn) replaceCellBtn.onclick = () => replaceCellMatch(false);
+const replaceAllCellBtn = document.getElementById('replaceAllCellBtn');
+if (replaceAllCellBtn) replaceAllCellBtn.onclick = () => replaceCellMatch(true);
 document.getElementById('numberFormat').onchange = (e) => setNumberFormat(e.target.value);
 const fontSelect = document.getElementById('fontSelect');
 if (fontSelect) {
@@ -3001,14 +3422,107 @@ if (window.EraOfficeMenubar) {
   const shareBtn = document.getElementById('shareBtn');
   if (shareBtn) shareBtn.onclick = () => openShareSheet();
 
+  window.EraTablesAPI = {
+    insertFormula,
+    commitCell,
+    sendSheetOp,
+    cellOf,
+    setCellStylePatch,
+    setAuthStatus,
+    goToAddr,
+    selectionLabel,
+    currentSelectionRange,
+    parseAddr,
+    parseRangeStr,
+    makeAddr,
+    displayFor,
+    formulaFor,
+    paintGridValues,
+    scheduleRefresh,
+    setNumberFormat,
+    sortActiveColumn,
+    collectRangeValues,
+    clearSheetCharts,
+    persistChart,
+    createSheetFromTemplate,
+    replaceCellMatch,
+    replaceCellDeep,
+    pasteFormulas: pasteFormulasFromClip,
+    pasteFormats: pasteFormatsFromClip,
+    storeClipFromSelection,
+    addPaintHook,
+    colLetter,
+    getActiveAddr: () => activeAddr,
+    setActiveAddr: (v) => {
+      activeAddr = v;
+    },
+    getSheetState: () => sheetState,
+    setSheetState: (s) => {
+      sheetState = s;
+    },
+    getSheetId: () => sheetId,
+    getPaintedStyle: () => paintedStyle,
+    setPaintedStyle: (v) => {
+      paintedStyle = v;
+    },
+    getStructureProtected: () => structureProtected,
+    setStructureProtected: (v) => {
+      structureProtected = !!v;
+      sheetState.structure_protected = structureProtected;
+      updateProtectUi();
+    },
+    getNamedRanges: () => namedRanges,
+    setNamedRanges: (nr) => {
+      namedRanges = nr || {};
+      persistNamedRanges();
+    },
+    getNamedFunctions: () => namedFunctions,
+    setNamedFunction: (name, body) => {
+      const n = String(name || '')
+        .trim()
+        .toUpperCase();
+      if (!n) return;
+      const b = String(body || '')
+        .trim()
+        .replace(/^=/, '');
+      if (!b) delete namedFunctions[n];
+      else namedFunctions[n] = b;
+      persistNamedFunctions();
+      scheduleRefresh();
+    },
+    recalc: () => scheduleRefresh(),
+    openShare: () => openShareSheet(),
+  };
+
   EraOfficeMenubar.init('#menubar', {
     'file.new': () => createSheet().catch(() => {}),
+    'file.newTemplate': () => createSheetFromTemplate().catch(() => {}),
+    'file.openRecent': openRecentSheets,
     'file.import': () => document.getElementById('importBtn').click(),
     'file.export': () => document.getElementById('exportBtn').click(),
     'file.share': () => openShareSheet(),
+    'file.print': () => {
+      if (window.EraScenarioDepth) EraScenarioDepth.printDocument();
+      else window.print();
+    },
+    'file.pdf': () => {
+      if (window.EraScenarioDepth) EraScenarioDepth.exportPdfHint();
+      else window.print();
+    },
+    'file.saveDrive': () => {
+      if (window.EraPaper09) window.EraPaper09.saveToDrive().catch(() => {});
+    },
+    'file.openDrive': () => {
+      if (window.EraPaper09) window.EraPaper09.openFromDrive().catch(() => {});
+    },
     'edit.find': () => {
       const el = document.getElementById('findCellInput');
       if (el) el.focus();
+    },
+    'edit.replace': () => {
+      const el = document.getElementById('replaceCellInput');
+      if (el) el.focus();
+      else replaceCellMatch(false);
     },
     'edit.fillDown': fillDownActive,
     'edit.fillRight': fillRightActive,
@@ -3017,6 +3531,7 @@ if (window.EraOfficeMenubar) {
     'edit.delRow': deleteRowAtActive,
     'edit.delCol': deleteColAtActive,
     'file.ods': () => exportOds().catch(() => {}),
+    'file.exportPdf': () => exportPdf().catch(() => {}),
     'file.importOds': () => {
       const inp = document.getElementById('odsFile');
       if (inp) inp.click();
@@ -3063,6 +3578,7 @@ if (window.EraOfficeMenubar) {
         title: 'About ERA Tables',
         message:
           'ERA Tables — collaborative spreadsheets in your contour (not Excel).\n\n' +
+          '• Collaboration: ADR-0028 Class A (fan-out last-write lab)\n' +
           '• Grid is virtualized (capacity A–WW × 10 000); ↓+100 rows / →+cols scroll the view\n' +
           '• Charts are client SVG (bar/line/sparkline) stored on the sheet tab\n' +
           '• Subtotal writes SUM rows below the data block (not mid-table Excel SUBTOTAL)\n' +
@@ -3180,6 +3696,10 @@ document.getElementById('addSheetTabBtn').onclick = () => {
     setAuthStatus('Open a sheet first', true);
     return;
   }
+  if (structureProtected) {
+    setAuthStatus('Workbook structure is protected — cannot add sheet', true);
+    return;
+  }
   const name = 'Sheet' + (sheetTabNames.length + 1);
   sendSheetOp({ type: 'add_sheet', name });
   setAuthStatus('Adding sheet ' + name + '…', false);
@@ -3249,6 +3769,14 @@ document.getElementById('file').onchange = async (e) => {
     setAuthStatus('Import failed: no drive_object_id', true);
     return;
   }
+  if (data.warnings && data.warnings.length) {
+    try {
+      sessionStorage.setItem(
+        'era_import_warnings',
+        JSON.stringify({ warnings: data.warnings, at: Date.now() })
+      );
+    } catch (_) {}
+  }
   location.href = '/tables/' + data.drive_object_id;
 };
 
@@ -3272,7 +3800,17 @@ document.getElementById('exportBtn').onclick = async () => {
   a.download = (sheetId || 'export') + '.xlsx';
   a.click();
   URL.revokeObjectURL(a.href);
-  setAuthStatus('Export ready', false);
+  const hasCharts =
+    sheetState.sheets &&
+    sheetState.sheets.some(function (t) {
+      return Array.isArray(t.charts) && t.charts.length;
+    });
+  setAuthStatus(
+    hasCharts
+      ? 'Export ready (charts not embedded in xlsx — keep .erat for charts)'
+      : 'Export ready',
+    false
+  );
 };
 
 document.addEventListener('keydown', (ev) => {

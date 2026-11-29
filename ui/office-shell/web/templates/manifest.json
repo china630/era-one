@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "prikaz",
+      "kind": "docs",
+      "title": "Приказ",
+      "description": "Типовой приказ (шаблон)",
+      "file": "prikaz.erad.json"
+    },
+    {
+      "id": "akt",
+      "kind": "docs",
+      "title": "Акт",
+      "description": "Акт выполненных работ (шаблон)",
+      "file": "akt.erad.json"
+    },
+    {
+      "id": "smeta",
+      "kind": "tables",
+      "title": "Смета",
+      "description": "Простая смета / калькуляция",
+      "file": "smeta.erat.json"
+    },
+    {
+      "id": "pilot-deck",
+      "kind": "presentations",
+      "title": "Пилот-дек",
+      "description": "Короткая презентация для показа",
+      "file": "pilot-deck.erap.json"
+    }
+  ]
+}

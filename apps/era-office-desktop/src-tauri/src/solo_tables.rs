@@ -10,7 +10,7 @@ use era_tables_core::model::EratSheet;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::license::{self, LicenseMode, LicenseStatus, DEMO_CELL_CAP};
+use crate::license::{self, LicenseStatus};
 
 #[derive(Debug, Error)]
 pub enum SoloTablesError {
@@ -22,8 +22,8 @@ pub enum SoloTablesError {
     Json(#[from] serde_json::Error),
     #[error(transparent)]
     Any(#[from] anyhow::Error),
-    #[error("demo limit: sheet has {cells} nonempty cells (cap {cap}); activate license to save")]
-    DemoLimit { cells: usize, cap: usize },
+    #[error("preview expired; activate an ERA1 license to save")]
+    PreviewExpired,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,7 +49,7 @@ impl Default for SoloTablesState {
             path: None,
             sheet: EratSheet::empty(),
             dirty: false,
-            license_token: std::env::var("ERA_SOLO_LICENSE").ok().filter(|s| !s.is_empty()),
+            license_token: license::resolve_stored_token(),
         }
     }
 }
@@ -150,18 +150,10 @@ impl SoloTablesState {
     }
 
     fn assert_can_save(&self) -> Result<(), SoloTablesError> {
-        let st = self.license_status();
-        if st.mode == LicenseMode::Licensed {
+        if self.license_status().can_save {
             return Ok(());
         }
-        let n = nonempty_cell_count(&self.sheet);
-        if n > DEMO_CELL_CAP {
-            return Err(SoloTablesError::DemoLimit {
-                cells: n,
-                cap: DEMO_CELL_CAP,
-            });
-        }
-        Ok(())
+        Err(SoloTablesError::PreviewExpired)
     }
 
     pub fn save_to(&mut self, path: &Path) -> Result<(), SoloTablesError> {
@@ -212,7 +204,7 @@ impl SoloTablesState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::license::{mint_test_token, DEMO_CELL_CAP, MODULE_TABLES_SOLO};
+    use crate::license::{mint_test_token, MODULE_TABLES_SOLO};
 
     fn fat_sheet(n: usize) -> EratSheet {
         let mut s = EratSheet::empty();
@@ -226,37 +218,40 @@ mod tests {
 
     #[test]
     fn erat_roundtrip_path() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("book.erat");
-        let mut st = SoloTablesState::default();
-        st.sheet = fat_sheet(2);
-        st.save_to(&path).unwrap();
-        let mut st2 = SoloTablesState::default();
-        st2.open_path(&path).unwrap();
-        assert_eq!(nonempty_cell_count(&st2.sheet), 2);
-        assert_eq!(st2.path.as_ref().unwrap(), &path);
+        crate::license::with_test_config(|dir| {
+            let path = dir.join("book.erat");
+            let mut st = SoloTablesState::default();
+            st.sheet = fat_sheet(2);
+            st.save_to(&path).unwrap();
+            let mut st2 = SoloTablesState::default();
+            st2.open_path(&path).unwrap();
+            assert_eq!(nonempty_cell_count(&st2.sheet), 2);
+            assert_eq!(st2.path.as_ref().unwrap(), &path);
+        });
     }
 
     #[test]
-    fn demo_cells_over_cap_blocks_save() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("big.erat");
-        let mut st = SoloTablesState::default();
-        st.sheet = fat_sheet(DEMO_CELL_CAP + 1);
-        let err = st.save_to(&path).unwrap_err();
-        assert!(matches!(err, SoloTablesError::DemoLimit { .. }));
+    fn preview_allows_large_sheet_save() {
+        crate::license::with_test_config(|dir| {
+            let path = dir.join("big.erat");
+            let mut st = SoloTablesState::default();
+            st.set_license_token(None);
+            st.sheet = fat_sheet(80);
+            st.save_to(&path).unwrap();
+        });
     }
 
     #[test]
     fn licensed_can_save_over_cap() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("big.erat");
-        let tok = mint_test_token(&[MODULE_TABLES_SOLO]);
-        let mut st = SoloTablesState::default();
-        st.set_license_token(Some(tok));
-        st.sheet = fat_sheet(DEMO_CELL_CAP + 3);
-        st.save_to(&path).unwrap();
-        assert!(!st.dirty);
+        crate::license::with_test_config(|dir| {
+            let path = dir.join("big.erat");
+            let tok = mint_test_token(&[MODULE_TABLES_SOLO]);
+            let mut st = SoloTablesState::default();
+            st.set_license_token(Some(tok));
+            st.sheet = fat_sheet(80);
+            st.save_to(&path).unwrap();
+            assert!(!st.dirty);
+        });
     }
 
     #[test]

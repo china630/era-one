@@ -168,13 +168,25 @@ func decryptWrap(key, ct []byte) ([]byte, error) {
 
 // SelectProvider выбирает KMS по ERA_KMS_PROVIDER.
 func SelectProvider(name, stateDir string) (Provider, error) {
+	var p Provider
+	var err error
 	switch name {
 	case "", "software-sealed-dev":
-		return NewSoftwareSealed(), nil
+		p = NewSoftwareSealed()
 	case "file-sealed":
 		path := filepath.Join(stateDir, "master.sealed")
-		return NewFileSealed(path)
+		p, err = NewFileSealed(path)
+	case "hsm-stub":
+		// Explicit stub — still fails EnforceHSMRequired unless Available.
+		p = NewStubHSM(false)
 	default:
-		return NewSoftwareSealed(), nil
+		p = NewSoftwareSealed()
 	}
+	if err != nil {
+		return nil, err
+	}
+	if err := EnforceHSMRequired(p); err != nil {
+		return nil, err
+	}
+	return p, nil
 }

@@ -28,6 +28,14 @@ pub struct Cell {
     pub note: String,
 }
 
+/// One data series for a chart (optional multi-series; legacy docs use `range` only).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ChartSeries {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    pub range: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ChartSpec {
     #[serde(default = "default_chart_type")]
@@ -35,10 +43,23 @@ pub struct ChartSpec {
     pub range: String,
     #[serde(default)]
     pub title: String,
+    /// Optional explicit series (name + range). When empty, `range` is the sole series.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series: Vec<ChartSeries>,
+    #[serde(default = "default_true")]
+    pub legend: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub x_label: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub y_label: String,
 }
 
 fn default_chart_type() -> String {
     "bar".into()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -96,6 +117,15 @@ pub struct EratSheet {
     pub sheets: Vec<SheetTab>,
     #[serde(default)]
     pub active_sheet: usize,
+    /// Wave TA: workbook-level named ranges (NAME → A1 or A1:B2).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub named_ranges: BTreeMap<String, String>,
+    /// Wave NX–NC: named formula aliases (NAME → body with ARG1..ARGn). ≠ LAMBDA.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub named_functions: BTreeMap<String, String>,
+    /// Wave TA: block add/rename/delete sheet (structure protect lite).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub structure_protected: bool,
 }
 
 fn default_format() -> String {
@@ -126,6 +156,9 @@ impl EratSheet {
                 scenarios: None,
             }],
             active_sheet: 0,
+            named_ranges: BTreeMap::new(),
+            named_functions: BTreeMap::new(),
+            structure_protected: false,
         };
         s.sync_active_from_tab();
         s
@@ -296,6 +329,54 @@ impl EratSheet {
         if let Some(tab) = self.sheets.get_mut(self.active_sheet) {
             tab.protected = protected;
         }
+    }
+
+    /// Wave TA: define or clear a named range (empty `ref_a1` removes).
+    pub fn set_named_range(&mut self, name: impl Into<String>, ref_a1: impl Into<String>) {
+        let name = name.into().trim().to_uppercase();
+        let r = ref_a1.into().trim().to_uppercase();
+        if name.is_empty() {
+            return;
+        }
+        if r.is_empty() {
+            self.named_ranges.remove(&name);
+        } else {
+            self.named_ranges.insert(name, r);
+        }
+    }
+
+    pub fn set_named_ranges(&mut self, map: BTreeMap<String, String>) {
+        self.named_ranges = map
+            .into_iter()
+            .map(|(k, v)| (k.trim().to_uppercase(), v.trim().to_uppercase()))
+            .filter(|(k, _)| !k.is_empty())
+            .collect();
+    }
+
+    pub fn resolve_named(&self, name: &str) -> Option<&str> {
+        self.named_ranges
+            .get(&name.trim().to_uppercase())
+            .map(|s| s.as_str())
+    }
+
+    /// Wave NX–NC: define or clear a named function (empty body removes). Body may use ARG1..ARGn.
+    pub fn set_named_function(&mut self, name: impl Into<String>, body: impl Into<String>) {
+        let name = name.into().trim().to_uppercase();
+        let body = body.into().trim().trim_start_matches('=').to_string();
+        if name.is_empty() {
+            return;
+        }
+        if body.is_empty() {
+            self.named_functions.remove(&name);
+        } else {
+            self.named_functions.insert(name, body);
+        }
+    }
+
+    pub fn resolve_named_function(&self, name: &str) -> Option<&str> {
+        self.named_functions
+            .get(&name.trim().to_uppercase())
+            .map(|s| s.as_str())
     }
 
     pub fn is_active_protected(&self) -> bool {
@@ -694,5 +775,43 @@ mod model_tests {
         assert_eq!(s.sheets[0].name, "Alpha");
         s.reorder_sheet(0, 1);
         assert_eq!(s.sheets[1].name, "Alpha");
+    }
+
+    #[test]
+    fn chart_spec_backward_compat_serde() {
+        let legacy = r#"{"chart_type":"bar","range":"A1:A3","title":"Q1"}"#;
+        let spec: ChartSpec = serde_json::from_str(legacy).unwrap();
+        assert_eq!(spec.chart_type, "bar");
+        assert_eq!(spec.range, "A1:A3");
+        assert_eq!(spec.title, "Q1");
+        assert!(spec.series.is_empty());
+        assert!(spec.legend);
+        assert!(spec.x_label.is_empty());
+        assert!(spec.y_label.is_empty());
+    }
+
+    #[test]
+    fn chart_spec_multi_series_roundtrip() {
+        let spec = ChartSpec {
+            chart_type: "combo".into(),
+            range: "A1:B4".into(),
+            title: "Budget".into(),
+            series: vec![
+                ChartSeries {
+                    name: "Plan".into(),
+                    range: "B1:B4".into(),
+                },
+                ChartSeries {
+                    name: "Fact".into(),
+                    range: "C1:C4".into(),
+                },
+            ],
+            legend: false,
+            x_label: "Month".into(),
+            y_label: "Amount".into(),
+        };
+        let json = serde_json::to_string(&spec).unwrap();
+        let back: ChartSpec = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, spec);
     }
 }

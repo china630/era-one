@@ -35,6 +35,8 @@ func TestMailIndexServesHTML(t *testing.T) {
 		`data-sku="mail"`,
 		"mail.css",
 		"era-chrome.js",
+		"Lab webmail",
+		"not a full desktop client",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in webmail html", want)
@@ -103,6 +105,8 @@ func TestStaticAppJSContainsPKCE(t *testing.T) {
 		"pkce_verifier",
 		"/oauth2/authorize",
 		"/oauth2/token",
+		"Authorization: 'Bearer ' + token",
+		"/mail/api/policy",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("app.js missing PKCE marker %q", want)
@@ -118,6 +122,17 @@ func TestWithJWTRejectsMissingToken(t *testing.T) {
 	mux.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d", rec.Code)
+	}
+}
+
+func TestPolicyRequiresJWT(t *testing.T) {
+	mux := http.NewServeMux()
+	NewServer(nil).Register(mux)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/mail/api/policy", nil)
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("policy without JWT want 401, got %d", rec.Code)
 	}
 }
 

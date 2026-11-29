@@ -456,5 +456,10 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 }
 
 func ListenAddr(addr string, h http.Handler) error {
-	return http.ListenAndServe(addr, h)
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	return srv.ListenAndServe()
 }

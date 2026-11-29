@@ -103,3 +103,68 @@ pub fn verify(token: &str, public_key: &[u8]) -> Result<Claims, LicenseError> {
     }
     Ok(claims)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+
+    fn mint(sk: &SigningKey, nbf: i64, exp: i64, grace: i64) -> (String, [u8; 32]) {
+        let claims = serde_json::json!({
+            "v": 1,
+            "lid": "lic-1",
+            "cust": "Test",
+            "tenant": "t1",
+            "edition": "core",
+            "modules": ["vm"],
+            "max_nodes": 100,
+            "iat": nbf,
+            "nbf": nbf,
+            "exp": exp,
+            "grace_days": grace
+        });
+        let payload = serde_json::to_vec(&claims).unwrap();
+        let sig = sk.sign(&payload);
+        let token = format!(
+            "{}.{}.{}",
+            FORMAT,
+            URL_SAFE_NO_PAD.encode(&payload),
+            URL_SAFE_NO_PAD.encode(sig.to_bytes())
+        );
+        (token, sk.verifying_key().to_bytes())
+    }
+
+    #[test]
+    fn verify_roundtrip_and_valid_at() {
+        let sk = SigningKey::from_bytes(&[7u8; 32]);
+        let nbf = 1_700_000_000i64;
+        let exp = nbf + 86_400;
+        let (token, pubk) = mint(&sk, nbf, exp, 1);
+        let c = verify(&token, &pubk).expect("verify");
+        assert!(c.has_module("vm"));
+        assert!(c.valid_at(nbf));
+        assert!(c.valid_at(exp));
+        assert!(c.valid_at(exp + 86_400)); // grace
+        assert!(!c.valid_at(exp + 86_400 + 1));
+        assert!(!c.valid_at(nbf - 1));
+    }
+
+    #[test]
+    fn verify_rejects_wrong_key() {
+        let sk = SigningKey::from_bytes(&[7u8; 32]);
+        let other = SigningKey::from_bytes(&[9u8; 32]);
+        let (token, _) = mint(&sk, 1_700_000_000, 1_700_086_400, 0);
+        let err = verify(&token, &other.verifying_key().to_bytes()).unwrap_err();
+        assert!(matches!(err, LicenseError::Signature));
+    }
+
+    #[test]
+    fn verify_rejects_bad_format() {
+        let sk = SigningKey::from_bytes(&[7u8; 32]);
+        let pubk = sk.verifying_key().to_bytes();
+        assert!(matches!(
+            verify("not-a-token", &pubk).unwrap_err(),
+            LicenseError::Format
+        ));
+    }
+}

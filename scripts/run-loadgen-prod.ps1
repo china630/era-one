@@ -1,5 +1,6 @@
 #!/usr/bin/env pwsh
 # S8-3 / F-GA-5: loadgen ≥10k ev/s × 5 min × 3 on prod stack
+# CD-C-01: -Soft = reproducible lab smoke (does NOT close field AC2 10k×5min)
 param(
     [int]$Rate = 10000,
     [int]$DurationSec = 300,
@@ -7,8 +8,17 @@ param(
     [string]$Addr = "localhost:50051",
     [int]$MinEvPerSec = 10000,
     [int]$Agents = 100,
-    [int]$Workers = 16
+    [int]$Workers = 16,
+    [switch]$Soft
 )
+if ($Soft) {
+    if ($PSBoundParameters.ContainsKey('Rate') -eq $false) { $Rate = 200 }
+    if ($PSBoundParameters.ContainsKey('DurationSec') -eq $false) { $DurationSec = 10 }
+    if ($PSBoundParameters.ContainsKey('Runs') -eq $false) { $Runs = 1 }
+    if ($PSBoundParameters.ContainsKey('MinEvPerSec') -eq $false) { $MinEvPerSec = 50 }
+    if ($PSBoundParameters.ContainsKey('Agents') -eq $false) { $Agents = 10 }
+    if ($PSBoundParameters.ContainsKey('Workers') -eq $false) { $Workers = 4 }
+}
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -16,7 +26,10 @@ Set-Location $Root
 
 $LogDir = Join-Path $Root "reports"
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
-$LogFile = Join-Path $LogDir "loadgen-prod.log"
+$LogFile = if ($Soft) { Join-Path $LogDir "loadgen-soft.log" } else { Join-Path $LogDir "loadgen-prod.log" }
+if ($Soft) {
+    Write-Host "==> Soft profile (CD-C-01): rate=$Rate duration=${DurationSec}s — not field F-GA-5" -ForegroundColor DarkYellow
+}
 
 $TlsDir = Join-Path $Root "deploy\tls"
 $env:ERA_TLS_CA = Join-Path $TlsDir "ca.crt"

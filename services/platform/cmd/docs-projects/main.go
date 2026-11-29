@@ -22,6 +22,8 @@ import (
 
 var errNotFound = errors.New("not found")
 
+const devJWTSecret = "dev-only-change-in-prod"
+
 type checklistItem struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
@@ -353,14 +355,41 @@ type server struct {
 	eraj      *erajSessionCache
 }
 
+// License gate for office-projects (AC-PR4).
+//
+// Fail-closed in production-like mode — ignores ERA_PROJECTS_DEV.
+// Lab: ERA_PROJECTS_DEV=1 without production flags, or ERA_LICENSE_OFFICE_PROJECTS=1.
 func licenseFromEnv() bool {
-	if envTruthy("ERA_LICENSE_STRICT") || envTruthy("ERA_PRODUCTION") {
+	if productionLike() {
 		return envTruthy("ERA_LICENSE_OFFICE_PROJECTS")
 	}
-	if envTruthy("ERA_OFFICE_DEV") {
+	if envTruthy("ERA_PROJECTS_DEV") {
 		return true
 	}
 	return envTruthy("ERA_LICENSE_OFFICE_PROJECTS")
+}
+
+func productionLike() bool {
+	if envTruthy("ERA_LICENSE_STRICT") || envTruthy("ERA_PRODUCTION") || envTruthy("ERA_ENV_PRODUCTION") {
+		return true
+	}
+	v := strings.TrimSpace(os.Getenv("ERA_ENV"))
+	return strings.EqualFold(v, "production")
+}
+
+func jwtSecretFromEnv() []byte {
+	raw := strings.TrimSpace(os.Getenv("ERA_IDENTITY_JWT_SECRET"))
+	if productionLike() {
+		if raw == "" || raw == devJWTSecret {
+			log.Printf("docs-projects: ERA_IDENTITY_JWT_SECRET missing or default in production — JWT auth disabled (401)")
+			return nil
+		}
+		return []byte(raw)
+	}
+	if raw == "" {
+		return []byte(devJWTSecret)
+	}
+	return []byte(raw)
 }
 
 func envTruthy(k string) bool {
@@ -390,6 +419,10 @@ func (s *server) withAuth(next http.HandlerFunc) http.HandlerFunc {
 			http.Error(w, "office-projects license required", http.StatusForbidden)
 			return
 		}
+		if len(s.jwtSecret) == 0 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
 		auth := r.Header.Get("Authorization")
 		if auth == "" || !strings.HasPrefix(auth, "Bearer ") {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -401,7 +434,7 @@ func (s *server) withAuth(next http.HandlerFunc) http.HandlerFunc {
 				return nil, fmt.Errorf("alg")
 			}
 			return s.jwtSecret, nil
-		}, jwt.WithValidMethods([]string{"HS256"}))
+		}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
 		if err != nil || !tok.Valid {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
@@ -797,7 +830,7 @@ func main() {
 	}
 	s := &server{
 		store:     openStore(),
-		jwtSecret: []byte(workspace.Env("ERA_IDENTITY_JWT_SECRET", "dev-only-change-in-prod")),
+		jwtSecret: jwtSecretFromEnv(),
 		licenseOK: licenseFromEnv(),
 		drive:     drv,
 		eraj:      newErajSessionCache(),

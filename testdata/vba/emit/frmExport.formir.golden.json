@@ -1,0 +1,32 @@
+{
+  "name": "frmExport",
+  "form_ir": {
+    "name": "frmExport",
+    "kind": "modal",
+    "title": "Export Options",
+    "controls": [
+      {
+        "id": "cmdOk",
+        "type": "button",
+        "label": "OK"
+      },
+      {
+        "id": "cmdCancel",
+        "type": "button",
+        "label": "Cancel"
+      },
+      {
+        "id": "txtPath",
+        "type": "textbox",
+        "label": "Output path"
+      },
+      {
+        "id": "lblStatus",
+        "type": "label",
+        "label": "Ready"
+      }
+    ],
+    "source_path": "D:\\My Projects\\era-one\\crates\\era-om-map\\../..\\testdata/vba/corpus/frmExport.frm"
+  },
+  "raw_ref": "frmExport.frm"
+}

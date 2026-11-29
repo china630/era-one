@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"era/services/platform/drive"
@@ -235,6 +237,10 @@ func (s *Server) handleObjectSub(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, obj)
 	case "versions":
+		if len(parts) >= 3 {
+			s.handleVersionSub(w, r, p, id, parts[2:])
+			return
+		}
 		switch r.Method {
 		case http.MethodGet:
 			vs, err := s.cfg.Store.ListVersions(r.Context(), p.TenantID, id, p)
@@ -303,6 +309,98 @@ func (s *Server) handleObjectSub(w http.ResponseWriter, r *http.Request) {
 		}
 	default:
 		http.NotFound(w, r)
+	}
+}
+
+func (s *Server) versionBytes(ctx context.Context, p drive.Principal, id string, ver int32) (drive.Object, []byte, error) {
+	obj, err := s.cfg.Store.GetObject(ctx, p.TenantID, id, p)
+	if err != nil {
+		return drive.Object{}, nil, err
+	}
+	vs, err := s.cfg.Store.ListVersions(ctx, p.TenantID, id, p)
+	if err != nil {
+		return drive.Object{}, nil, err
+	}
+	var match *drive.Version
+	for i := range vs {
+		if vs[i].Version == ver {
+			match = &vs[i]
+			break
+		}
+	}
+	if match == nil {
+		return drive.Object{}, nil, drive.ErrNotFound
+	}
+	var data []byte
+	if s.cfg.Blobs != nil && match.BlobKey != "" {
+		data, err = s.cfg.Blobs.Get(match.BlobKey)
+		if err != nil {
+			return drive.Object{}, nil, err
+		}
+	}
+	if len(data) == 0 {
+		// Fallback: head object only when requested version is current.
+		if obj.Version == ver {
+			_, data, err = s.cfg.Store.GetObjectData(ctx, p.TenantID, id, p)
+			if err != nil {
+				return drive.Object{}, nil, err
+			}
+		}
+	}
+	if len(data) == 0 {
+		return drive.Object{}, nil, drive.ErrNotFound
+	}
+	return obj, data, nil
+}
+
+func (s *Server) handleVersionSub(w http.ResponseWriter, r *http.Request, p drive.Principal, id string, rest []string) {
+	ver64, err := strconv.ParseInt(rest[0], 10, 32)
+	if err != nil || ver64 < 1 {
+		http.Error(w, "invalid version", http.StatusBadRequest)
+		return
+	}
+	ver := int32(ver64)
+	action := ""
+	if len(rest) > 1 {
+		action = rest[1]
+	}
+	switch {
+	case action == "" && r.Method == http.MethodGet:
+		obj, data, err := s.versionBytes(r.Context(), p, id, ver)
+		if err != nil {
+			writeDriveErr(w, err)
+			return
+		}
+		if obj.ContentType != "" {
+			w.Header().Set("Content-Type", obj.ContentType)
+		}
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.v%d"`, obj.Name, ver))
+		_, _ = w.Write(data)
+	case action == "restore" && r.Method == http.MethodPost:
+		obj, data, err := s.versionBytes(r.Context(), p, id, ver)
+		if err != nil {
+			writeDriveErr(w, err)
+			return
+		}
+		blobKey := ""
+		if s.cfg.Blobs != nil {
+			blobKey, err = s.cfg.Blobs.Put(data)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
+		out, err := s.cfg.Store.PutVersion(r.Context(), p.TenantID, id, p, drive.PutVersionInput{
+			Data:        data,
+			ContentType: obj.ContentType,
+		}, blobKey)
+		if err != nil {
+			writeDriveErr(w, err)
+			return
+		}
+		writeJSON(w, out)
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
 }
 

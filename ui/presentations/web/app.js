@@ -27,6 +27,17 @@ let deckId = null;
 let deck = { slides: [], version: 0 };
 let slideIndex = 0;
 let saveTimer = null;
+/** @type {WebSocket|null} */
+let ws = null;
+let deckSyncMode = '';
+let deckSyncClass = 'A';
+let applyingRemote = false;
+let presenceHeartbeat = null;
+let syncFallbackRest = false;
+let lastPushed = { title: '', body: '', body2: '', notes: '', layout: '', image_url: '' };
+/** @type {Record<string, {slideId?: string, color?: string}>} */
+let peerSlides = {};
+let reconnectTimer = null;
 let undoStack = [];
 let redoStack = [];
 let presenting = false;
@@ -220,13 +231,27 @@ function flushEditorToModel() {
   if (!s) return;
   ensureSlideFrames(s);
   if (speakerNotes) s.notes = speakerNotes.value || '';
-  if (layoutSelect) s.layout = layoutSelect.value || 'title_body';
+  // Only overwrite layout when the select has a real matching option (keeps layout=qa).
+  if (layoutSelect && layoutSelect.value) {
+    const opt = Array.from(layoutSelect.options || []).find((o) => o.value === layoutSelect.value);
+    if (opt) s.layout = layoutSelect.value;
+  }
 }
 
 async function sendFrameOp(frameKey, op) {
   if (!deckId) return;
   const s = currentSlide();
   if (!s) return;
+  if (
+    sendDeckOp({
+      type: 'set_frame_op',
+      slide_id: s.id,
+      frame: frameKey,
+      op,
+    })
+  ) {
+    return;
+  }
   try {
     const res = await officeFetch(
       '/api/v1/presentations/' + encodeURIComponent(deckId) + '/frame-op',
@@ -264,12 +289,9 @@ async function sendFrameOp(frameKey, op) {
 
 function applyLayoutClass(layout) {
   if (!slideCanvas) return;
-  slideCanvas.classList.remove(
-    'layout-title_body',
-    'layout-title_only',
-    'layout-section',
-    'layout-two_column'
-  );
+  Array.from(slideCanvas.classList).forEach((c) => {
+    if (c.indexOf('layout-') === 0) slideCanvas.classList.remove(c);
+  });
   const l = layout || 'title_body';
   slideCanvas.classList.add('layout-' + l);
 }
@@ -287,12 +309,15 @@ function renderFilmstrip() {
     const li = document.createElement('li');
     li.dataset.index = String(i);
     li.draggable = true;
-    if (i === slideIndex) li.className = 'active';
+    if (i === slideIndex) li.classList.add('active');
+    if (s.hidden) li.classList.add('era-slide-hidden');
     li.innerHTML =
       '<span class="n">' +
       (i + 1) +
       '.</span>' +
-      (slidePlainTitle(s) || '(untitled)');
+      (slidePlainTitle(s) || '(untitled)') +
+      (s.layout === 'qa' ? ' <span class="era-qa-tag">Q&amp;A</span>' : '') +
+      (s.hidden ? ' <span class="era-hidden-tag">(hidden)</span>' : '');
     li.addEventListener('click', () => {
       flushEditorToModel();
       slideIndex = i;
@@ -525,15 +550,249 @@ function renderAll() {
   renderStage();
 }
 
+function isSoloMode() {
+  return (
+    document.body.classList.contains('era-solo') ||
+    (typeof window.__ERA_SOLO__ !== 'undefined' && !!window.__ERA_SOLO__)
+  );
+}
+
 function scheduleSave() {
   const pill = document.getElementById('savePill');
   if (pill && window.EraOfficeShell && EraOfficeShell.setSavePill) {
     EraOfficeShell.setSavePill(pill, 'dirty');
   }
+  if (window.EraScenarioDepth && deckId) {
+    EraScenarioDepth.saveDraft('presentations', deckId, deck);
+  }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    if (isSoloMode()) {
+      saveDeck(true).catch(() => {});
+      return;
+    }
+    if (ws && ws.readyState === 1 && !syncFallbackRest) {
+      flushEditorToModel();
+      pushLocalSlideOps();
+      if (pill && window.EraOfficeShell && EraOfficeShell.setSavePill) {
+        EraOfficeShell.setSavePill(pill, 'ok', 'Edits sync live');
+      }
+      return;
+    }
     saveDeck(true).catch(() => {});
   }, 600);
+}
+
+function sendDeckOp(op) {
+  if (!ws || ws.readyState !== 1 || applyingRemote || syncFallbackRest) return false;
+  try {
+    ws.send(JSON.stringify(op));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function pushLocalSlideOps() {
+  const s = currentSlide();
+  if (!s || !s.id) return;
+  const title = slidePlainTitle(s);
+  const body = RT() ? RT().framePlain(s.body_frame) : s.body || '';
+  const body2 = RT() ? RT().framePlain(s.body2_frame) : s.body2 || '';
+  const notes = s.notes || '';
+  const layout = s.layout || 'title_body';
+  if (title !== lastPushed.title) {
+    sendDeckOp({ type: 'set_frame_text', slide_id: s.id, frame: 'title', text: title });
+    lastPushed.title = title;
+  }
+  if (body !== lastPushed.body) {
+    sendDeckOp({ type: 'set_frame_text', slide_id: s.id, frame: 'body', text: body });
+    lastPushed.body = body;
+  }
+  if (body2 !== lastPushed.body2) {
+    sendDeckOp({ type: 'set_frame_text', slide_id: s.id, frame: 'body2', text: body2 });
+    lastPushed.body2 = body2;
+  }
+  if (notes !== lastPushed.notes) {
+    sendDeckOp({ type: 'set_notes', slide_id: s.id, notes: notes });
+    lastPushed.notes = notes;
+  }
+  if (layout !== lastPushed.layout) {
+    sendDeckOp({ type: 'set_slide_layout', slide_id: s.id, layout: layout });
+    lastPushed.layout = layout;
+  }
+  const imageUrl = s.image_url || '';
+  if (imageUrl !== (lastPushed.image_url || '')) {
+    sendDeckOp({
+      type: 'set_image',
+      slide_id: s.id,
+      image_url: imageUrl || null,
+    });
+    lastPushed.image_url = imageUrl;
+  }
+  sendDeckOp({ type: 'presence_slide', slide_id: s.id, user_id: identity().userId });
+}
+
+function applyCollabBanner() {
+  const el = document.getElementById('teBanner');
+  const cls = isSoloMode() ? 'C' : deckSyncClass || 'A';
+  if (window.EraCollabHonesty && el) {
+    EraCollabHonesty.applyToElement(el, cls);
+  }
+}
+
+function peerColor(uid) {
+  let h = 0;
+  for (let i = 0; i < (uid || '').length; i++) h = (h * 31 + uid.charCodeAt(i)) >>> 0;
+  return 'hsl(' + (h % 360) + ' 55% 42%)';
+}
+
+function updatePresencePeers(peers) {
+  const el = document.getElementById('presencePeers');
+  if (!el) return;
+  const list = (peers || []).filter(Boolean);
+  if (!list.length) {
+    el.textContent = 'Peers: —';
+    return;
+  }
+  el.innerHTML = 'Peers: ';
+  list.forEach(function (uid, i) {
+    if (i) el.appendChild(document.createTextNode(', '));
+    const chip = document.createElement('span');
+    chip.className = 'era-presence-chip';
+    chip.style.borderBottom = '2px solid ' + peerColor(uid);
+    chip.textContent = uid;
+    const slide = peerSlides[uid] && peerSlides[uid].slideId;
+    if (slide) chip.title = 'On slide ' + slide;
+    el.appendChild(chip);
+  });
+}
+
+function enterRestFallback(reason) {
+  syncFallbackRest = true;
+  setAuthStatus(
+    (reason || 'WS unavailable') + ' — falling back to REST put (not live co-edit)',
+    true
+  );
+  applyCollabBanner();
+}
+
+function connectSync(id) {
+  if (isSoloMode()) {
+    deckSyncClass = 'C';
+    applyCollabBanner();
+    setAuthStatus('Solo: Class C single-writer local (no multi-peer WS)', false);
+    const el = document.getElementById('presencePeers');
+    if (el) el.textContent = 'Peers: — (Solo)';
+    return;
+  }
+  if (presenceHeartbeat) {
+    clearInterval(presenceHeartbeat);
+    presenceHeartbeat = null;
+  }
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (ws) {
+    try {
+      ws.close();
+    } catch (_) {}
+  }
+  syncFallbackRest = false;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const token = localStorage.getItem('era_token') || '';
+  const q = token ? '?access_token=' + encodeURIComponent(token) : '';
+  try {
+    ws = new WebSocket(proto + '//' + location.host + '/api/v1/presentations/' + id + '/sync' + q);
+  } catch (e) {
+    enterRestFallback('WebSocket construct failed');
+    return;
+  }
+  ws.onopen = () => {
+    syncFallbackRest = false;
+    setAuthStatus('Co-edit: fan-out / last-write lab (ADR-0028 Class A)', false);
+    applyCollabBanner();
+    presenceHeartbeat = setInterval(() => {
+      if (ws && ws.readyState === 1) {
+        try {
+          ws.send(JSON.stringify({ type: 'presence_heartbeat' }));
+        } catch (_) {}
+      }
+    }, 20000);
+  };
+  ws.onerror = (e) => {
+    console.warn('pres sync error', e);
+    enterRestFallback('WS error');
+  };
+  ws.onclose = () => {
+    if (presenceHeartbeat) {
+      clearInterval(presenceHeartbeat);
+      presenceHeartbeat = null;
+    }
+    if (!isSoloMode() && deckId && !syncFallbackRest) {
+      enterRestFallback('WS closed');
+      reconnectTimer = setTimeout(function () {
+        if (deckId && !isSoloMode()) connectSync(deckId);
+      }, 4000);
+    }
+  };
+  ws.onmessage = (ev) => {
+    if (ev.data === 'ack') return;
+    try {
+      const parsed = JSON.parse(ev.data);
+      if (parsed.type === 'presence') {
+        updatePresencePeers(parsed.peers);
+        return;
+      }
+      if (parsed.type === 'presence_slide') {
+        const uid = parsed.from || parsed.user_id;
+        if (uid && uid !== identity().userId) {
+          peerSlides[uid] = { slideId: parsed.slide_id, color: peerColor(uid) };
+          updatePresencePeers(Object.keys(peerSlides));
+        }
+        return;
+      }
+      if (parsed.type === 'sync_mode') {
+        deckSyncMode = parsed.mode || '';
+        deckSyncClass = parsed.sync_class || 'A';
+        applyCollabBanner();
+        setAuthStatus(
+          'Co-edit: ' + (deckSyncMode || 'fan-out').replace(/-/g, ' ') + ' (Class ' + deckSyncClass + ')',
+          false
+        );
+        return;
+      }
+      if (parsed.type === 'error') {
+        setAuthStatus(parsed.message || 'Sync error', true);
+        return;
+      }
+      if (parsed.deck && parsed.deck.slides) {
+        applyingRemote = true;
+        const keepIdx = slideIndex;
+        deck = parsed.deck;
+        deck.slides.forEach((s) => ensureSlideFrames(s));
+        slideIndex = Math.min(keepIdx, Math.max(0, deck.slides.length - 1));
+        const cur = currentSlide();
+        if (cur) {
+          lastPushed = {
+            title: slidePlainTitle(cur),
+            body: RT() ? RT().framePlain(cur.body_frame) : '',
+            body2: RT() ? RT().framePlain(cur.body2_frame) : '',
+            notes: cur.notes || '',
+            layout: cur.layout || 'title_body',
+            image_url: cur.image_url || '',
+          };
+        }
+        renderAll();
+        applyingRemote = false;
+        const pill = document.getElementById('savePill');
+        if (pill && window.EraOfficeShell && EraOfficeShell.setSavePill) {
+          EraOfficeShell.setSavePill(pill, 'ok', 'Edits sync live');
+        }
+      }
+    } catch (_) {}
+  };
 }
 
 function requireToken() {
@@ -635,11 +894,122 @@ async function loadDeck(id) {
   if (titleEl) titleEl.value = deck.name || 'Untitled deck';
   const pill = document.getElementById('savePill');
   if (pill && window.EraOfficeShell && EraOfficeShell.setSavePill) {
-    EraOfficeShell.setSavePill(pill, 'ok', 'Saved');
+    EraOfficeShell.setSavePill(pill, 'ok', 'Edits sync live');
   }
   if (window.EraOfficeShell && EraOfficeShell.syncUserChip) EraOfficeShell.syncUserChip();
-  setAuthStatus('Deck open', false);
+  const modeHdr = res.headers.get('x-era-pres-sync-mode');
+  const classHdr = res.headers.get('x-era-pres-sync-class');
+  if (modeHdr) deckSyncMode = modeHdr;
+  if (classHdr) deckSyncClass = classHdr;
+  applyCollabBanner();
+  if (isSoloMode()) {
+    deckSyncClass = 'C';
+    applyCollabBanner();
+    setAuthStatus('Deck open — Class C (Solo single-writer)', false);
+  } else {
+    setAuthStatus('Deck open — Class ' + (deckSyncClass || 'A') + ' co-edit', false);
+  }
   renderAll();
+  connectSync(id);
+  if (window.EraScenarioDepth) {
+    EraScenarioDepth.pushRecent({
+      kind: 'presentations',
+      id: id,
+      title: deck.name || id,
+      href: '/presentations/' + id,
+    });
+    try {
+      const w = JSON.parse(sessionStorage.getItem('era_import_warnings') || 'null');
+      if (w && Array.isArray(w.warnings) && w.warnings.length) {
+        sessionStorage.removeItem('era_import_warnings');
+        const host = document.querySelector('main.era-main') || document.body;
+        EraScenarioDepth.showCompatReport(host, w.warnings);
+      }
+    } catch (_) {}
+    const draft = EraScenarioDepth.loadDraft('presentations', id);
+    if (draft && draft.payload) {
+      const host = document.querySelector('main.era-main') || document.body;
+      EraScenarioDepth.showBanner(host, {
+        message:
+          'Found a local deck draft from ' +
+          EraScenarioDepth.formatRecentTime(draft.savedAt) +
+          '. Restore?',
+        actions: [
+          {
+            label: 'Restore',
+            onClick: function () {
+              deck = draft.payload;
+              slideIndex = 0;
+              renderAll();
+              scheduleSave();
+              const b = host.querySelector('.era-sd-banner');
+              if (b) b.remove();
+            },
+          },
+          {
+            label: 'Discard',
+            onClick: function () {
+              EraScenarioDepth.clearDraft('presentations', id);
+              const b = host.querySelector('.era-sd-banner');
+              if (b) b.remove();
+            },
+          },
+        ],
+      });
+    }
+  }
+}
+
+async function createDeckFromTemplate() {
+  if (!window.EraScenarioDepth) {
+    setAuthStatus('Templates helper not loaded', true);
+    return;
+  }
+  if (!requireToken()) return;
+  const man = await EraScenarioDepth.loadManifest();
+  const list = (man.templates || []).filter((t) => t.kind === 'presentations');
+  if (!list.length) {
+    setAuthStatus('No presentation templates', true);
+    return;
+  }
+  const labels = list.map((t, i) => i + 1 + '. ' + t.title).join('\n');
+  const pick = prompt('New from template:\n' + labels + '\n\nEnter number:', '1');
+  const idx = parseInt(pick, 10) - 1;
+  if (!(idx >= 0 && idx < list.length)) return;
+  const entry = list[idx];
+  const loaded = await EraScenarioDepth.loadTemplate(entry);
+  const { tenantId, userId } = identity();
+  const res = await officeFetch('/api/v1/presentations', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      tenant_id: tenantId,
+      user_id: userId,
+      name: entry.title + '-' + Date.now() + '.erap',
+      deck: loaded.data,
+    }),
+  });
+  if (!res.ok) {
+    setAuthStatus('Create from template failed: ' + res.status, true);
+    return;
+  }
+  const data = await res.json();
+  location.href = '/presentations/' + data.drive_object_id;
+}
+
+function openRecentDecks() {
+  if (!window.EraScenarioDepth) return;
+  const items = EraScenarioDepth.listRecent(12).filter((x) => x.kind === 'presentations');
+  if (!items.length) {
+    setAuthStatus('No recent decks', true);
+    return;
+  }
+  const labels = items.map((it, i) => i + 1 + '. ' + (it.title || it.id)).join('\n');
+  const pick = prompt('Open recent:\n' + labels + '\n\nEnter number:', '1');
+  const idx = parseInt(pick, 10) - 1;
+  if (!(idx >= 0 && idx < items.length)) return;
+  const it = items[idx];
+  location.href = it.href || '/presentations/' + it.id;
 }
 
 async function createDeck() {
@@ -673,7 +1043,7 @@ async function createDeck() {
   location.href = '/presentations/' + data.drive_object_id;
 }
 
-function addSlide() {
+function addSlide(opts) {
   if (!deckId) {
     setAuthStatus('Open a deck first', true);
     return;
@@ -682,18 +1052,29 @@ function addSlide() {
   flushEditorToModel();
   const titlePh = (deck.master_title_placeholder || '').trim();
   const bodyPh = (deck.master_body_placeholder || '').trim();
-  deck.slides.push({
+  const layout =
+    (opts && opts.layout) || deck.default_layout || 'title_body';
+  const titleText = (opts && opts.title) || titlePh || 'New slide';
+  const bodyText = opts && opts.body != null ? opts.body : bodyPh || '';
+  const slide = {
     id: crypto.randomUUID(),
-    notes: '',
-    layout: deck.default_layout || 'title_body',
-    title_frame: RT().emptyFrame(titlePh || 'New slide'),
-    body_frame: RT().emptyFrame(bodyPh || ''),
+    notes: (opts && opts.notes) || '',
+    layout: layout,
+    title_frame: RT().emptyFrame(titleText),
+    body_frame:
+      RT().frameFromPlain && typeof bodyText === 'string' && bodyText.indexOf('\n') >= 0
+        ? RT().frameFromPlain(bodyText)
+        : RT().emptyFrame(bodyText),
     body2_frame: RT().emptyFrame(''),
-  });
+  };
+  deck.slides.push(slide);
   slideIndex = deck.slides.length - 1;
+  // Persist via save (not add_slide WS — avoids double-insert with local push).
   renderAll();
   scheduleSave();
-  setAuthStatus('Slide added', false);
+  pushLocalSlideOps();
+  setAuthStatus(layout === 'qa' ? 'Q&A slide added' : 'Slide added', false);
+  return slide;
 }
 
 function duplicateSlide() {
@@ -851,16 +1232,44 @@ function setSlideFontFamily(fam) {
   setAuthStatus('Font ' + fam, false);
 }
 
+function isRenderableImageSrc(u) {
+  return /^(https?:|data:|blob:|\/)/i.test(String(u || '').trim());
+}
+
+function ensureEmbedBadge() {
+  let badge = document.getElementById('slideEmbedBadge');
+  if (badge) return badge;
+  const canvas = document.getElementById('slideCanvas');
+  if (!canvas) return null;
+  badge = document.createElement('div');
+  badge.id = 'slideEmbedBadge';
+  badge.className = 'era-embed-badge';
+  badge.hidden = true;
+  canvas.appendChild(badge);
+  return badge;
+}
+
 function syncSlideImage() {
   const s = currentSlide();
   const img = document.getElementById('slideImage');
+  const badge = ensureEmbedBadge();
   if (!img || !s) return;
-  if (s.image_url) {
-    img.src = s.image_url;
+  const url = (s.image_url || '').trim();
+  if (url && isRenderableImageSrc(url)) {
+    img.src = url;
     img.hidden = false;
+    if (badge) badge.hidden = true;
+  } else if (url) {
+    img.removeAttribute('src');
+    img.hidden = true;
+    if (badge) {
+      badge.hidden = false;
+      badge.textContent = 'Embed snapshot (stale-link): ' + url;
+    }
   } else {
     img.removeAttribute('src');
     img.hidden = true;
+    if (badge) badge.hidden = true;
   }
 }
 
@@ -1020,8 +1429,20 @@ function deleteSlide() {
 
 function goSlide(delta) {
   flushEditorToModel();
-  const next = slideIndex + delta;
-  if (next < 0 || next >= deck.slides.length) return;
+  if (!deck.slides || !deck.slides.length) return;
+  const n = deck.slides.length;
+  let next = slideIndex + delta;
+  if (presenting) {
+    // Skip hidden slides in slideshow (Wave PA).
+    for (let step = 0; step < n; step++) {
+      if (next < 0 || next >= n) return;
+      if (!deck.slides[next].hidden) break;
+      next += delta;
+    }
+    if (next < 0 || next >= n || deck.slides[next].hidden) return;
+  } else {
+    if (next < 0 || next >= n) return;
+  }
   slideIndex = next;
   renderAll();
   if (presenting) renderPresentSlide();
@@ -1056,6 +1477,7 @@ const LAYOUT_PRESETS = [
   { id: 'title_only', label: 'Title only' },
   { id: 'section', label: 'Section header' },
   { id: 'two_column', label: 'Two columns' },
+  { id: 'qa', label: 'Audience Q&A' },
 ];
 
 function closePresSidePanels() {
@@ -1281,13 +1703,29 @@ function renderPresentSlide() {
   ps.style.color = '#202124';
   const img = document.getElementById('presentImage');
   if (img) {
-    if (s.image_url) {
-      img.src = s.image_url;
+    const url = (s.image_url || '').trim();
+    if (url && isRenderableImageSrc(url)) {
+      img.src = url;
       img.hidden = false;
     } else {
       img.removeAttribute('src');
       img.hidden = true;
     }
+  }
+  let qaHint = document.getElementById('presentQaHint');
+  if ((s.layout || '') === 'qa') {
+    if (!qaHint && presentOverlay) {
+      qaHint = document.createElement('div');
+      qaHint.id = 'presentQaHint';
+      qaHint.className = 'era-present-qa-hint';
+      presentOverlay.appendChild(qaHint);
+    }
+    if (qaHint) {
+      qaHint.hidden = false;
+      qaHint.textContent = 'Q&A collect (static) — not live polls';
+    }
+  } else if (qaHint) {
+    qaHint.hidden = true;
   }
   applyPresentMotionClasses();
 }
@@ -1298,8 +1736,23 @@ function startPresent() {
     return;
   }
   flushEditorToModel();
+  const cur = deck.slides[slideIndex];
+  if (cur && cur.hidden) {
+    const vis = deck.slides.findIndex((s) => !s.hidden);
+    if (vis < 0) {
+      setAuthStatus('All slides are hidden', true);
+      return;
+    }
+    slideIndex = vis;
+    renderAll();
+  }
   presenting = true;
   presentOverlay.classList.add('active');
+  const black = document.getElementById('presentBlackout');
+  if (black) {
+    black.hidden = true;
+    black.classList.remove('white');
+  }
   renderPresentSlide();
   try {
     presentOverlay.requestFullscreen && presentOverlay.requestFullscreen();
@@ -1308,7 +1761,10 @@ function startPresent() {
 
 function stopPresent() {
   presenting = false;
+  if (window.EraPresKiosk && EraPresKiosk.clear) EraPresKiosk.clear();
   presentOverlay.classList.remove('active');
+  const black = document.getElementById('presentBlackout');
+  if (black) black.hidden = true;
   if (document.fullscreenElement) {
     document.exitFullscreen().catch(() => {});
   }
@@ -1502,6 +1958,7 @@ if (speakerNotes) {
     pushUndoDebounced();
     s.notes = speakerNotes.value || '';
     scheduleSave();
+    if (typeof pushLocalSlideOps === 'function') pushLocalSlideOps();
   });
 }
 
@@ -1580,10 +2037,13 @@ function buildPrintRoot() {
   }
   flushEditorToModel();
   root.innerHTML = '';
-  deck.slides.forEach((s, i) => {
+  const printMode = (window.EraPresPrint && EraPresPrint.mode) || 'slides';
+  const slides = deck.slides.filter((s) => !s.hidden || printMode === 'all');
+  slides.forEach((s, i) => {
     ensureSlideFrames(s);
     const page = document.createElement('section');
-    page.className = 'print-slide';
+    page.className =
+      'print-slide' + (printMode === 'handouts' ? ' print-handout' : '');
     page.style.background = s.background || deck.theme_background || '#ffffff';
     const h = document.createElement('h1');
     h.textContent = slidePlainTitle(s) || 'Slide ' + (i + 1);
@@ -1642,12 +2102,28 @@ function printSetup() {
 if (window.EraOfficeMenubar) {
   EraOfficeMenubar.init('#menubar', {
     'file.new': () => createDeck().catch(() => {}),
+    'file.newTemplate': () => createDeckFromTemplate().catch(() => {}),
+    'file.openRecent': openRecentDecks,
     'file.import': () => document.getElementById('importBtn').click(),
     'file.export': () => document.getElementById('exportBtn').click(),
     'file.share': () => openShareDeck(),
     'file.odp': () => exportOdp().catch(() => {}),
     'file.save': () => saveDeck(false).catch(() => {}),
+    'file.saveDrive': () => {
+      if (window.EraPaper09) window.EraPaper09.saveToDrive().catch(() => {});
+    },
+    'file.openDrive': () => {
+      if (window.EraPaper09) window.EraPaper09.openFromDrive().catch(() => {});
+    },
     'file.print': printSetup,
+    'file.pdf': () => {
+      if (window.EraScenarioDepth) {
+        EraScenarioDepth.exportPdfHint();
+      }
+      printSetup();
+    },
+    'file.exportPdf': () => exportPdf(1).catch(() => {}),
+    'file.exportPdfHandout': () => exportPdf(2).catch(() => {}),
     'edit.undo': undoEdit,
     'edit.redo': redoEdit,
     'edit.find': () => {
@@ -1672,10 +2148,15 @@ if (window.EraOfficeMenubar) {
     'view.present': startPresent,
     'view.filmstrip': () => filmstrip && filmstrip.scrollIntoView(),
     'help.about': () => {
+      const cls = isSoloMode() ? 'C' : deckSyncClass || 'A';
       void EraOfficeShell.confirmAction({
         title: 'About ERA Presentations',
         message:
           'ERA Presentations — deck editing in your contour (not PowerPoint / Google Slides).\n\n' +
+          '• Collaboration: ADR-0028 Class ' +
+          cls +
+          (cls === 'C' ? ' (Solo single-writer)' : ' (fan-out last-write lab)') +
+          '\n' +
           '• Transitions (including Morph) are soft client effects in Slideshow\n' +
           '• Master / theme defaults apply deck-wide backgrounds\n' +
           '• Complex pptx fidelity is improving; prefer ERA-native decks for co-edit',
@@ -1737,6 +2218,14 @@ document.getElementById('file').onchange = async (e) => {
     setAuthStatus('Import failed: no drive_object_id', true);
     return;
   }
+  if (data.warnings && data.warnings.length) {
+    try {
+      sessionStorage.setItem(
+        'era_import_warnings',
+        JSON.stringify({ warnings: data.warnings, at: Date.now() })
+      );
+    } catch (_) {}
+  }
   location.href = '/presentations/' + data.drive_object_id;
 };
 
@@ -1766,6 +2255,32 @@ async function exportBinary(pathSuffix, ext, label) {
 
 async function exportOdp() {
   await exportBinary('odp', 'odp', 'odp');
+}
+
+async function exportPdf(handout) {
+  if (!deckId) {
+    setAuthStatus('Open a deck first', true);
+    return;
+  }
+  await saveDeck(true);
+  const n = handout || 1;
+  const q = n > 1 ? '?handout=' + n : '';
+  setAuthStatus('Exporting PDF…', false);
+  const res = await officeFetch(
+    '/api/v1/presentations/' + encodeURIComponent(deckId) + '/export/pdf' + q,
+    { method: 'POST', headers: authHeaders() }
+  );
+  if (!res.ok) {
+    setAuthStatus('PDF export failed: ' + res.status, true);
+    return;
+  }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (deckId || 'export') + '.pdf';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  setAuthStatus('PDF ready (1-up slides; Class A lab)', false);
 }
 
 document.getElementById('exportBtn').onclick = async () => {
@@ -1825,6 +2340,47 @@ if (window.EraOfficeShell && EraOfficeShell.requireAuthOrRedirect) {
 } else if (!localStorage.getItem('era_token')) {
   location.href = '/login?next=' + encodeURIComponent(location.pathname);
 }
+
+window.EraPresAPI = {
+  getDeck: () => deck,
+  getDeckId: () => deckId,
+  getSlideIndex: () => slideIndex,
+  setSlideIndex: (i) => {
+    slideIndex = i;
+  },
+  addSlide,
+  sendDeckOp: typeof sendDeckOp === 'function' ? sendDeckOp : undefined,
+  pushLocalSlideOps: typeof pushLocalSlideOps === 'function' ? pushLocalSlideOps : undefined,
+  syncSlideImage: typeof syncSlideImage === 'function' ? syncSlideImage : undefined,
+  currentSlide,
+  ensureSlideFrames,
+  flushEditorToModel,
+  pushUndo,
+  scheduleSave,
+  renderAll,
+  renderFilmstrip,
+  setAuthStatus,
+  startPresent,
+  stopPresent,
+  goSlide,
+  applyMotionToSlide,
+  printSetup,
+  buildPrintRoot,
+  findNextSlide,
+  toggleBoldFormat,
+  activeBlockContext,
+  selectionOrTypingRange,
+  sendFrameOp,
+  slidePlainTitle,
+  setAlignFormat,
+  stepFont,
+  RT: () => (typeof RT === 'function' ? RT() : window.EraRichText),
+  isPresenting: () => presenting,
+  getFindCursor: () => findSlideCursor,
+  setFindCursor: (v) => {
+    findSlideCursor = v;
+  },
+};
 
 deckId = pathDeckId();
 if (deckId) {

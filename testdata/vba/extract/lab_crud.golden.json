@@ -1,0 +1,19 @@
+{
+  "has_shadow": true,
+  "host_interop": 1,
+  "kind": "xlsm",
+  "module_names": [
+    "Module1",
+    "UdfMod",
+    "Win32Mod"
+  ],
+  "office_api": 2,
+  "sheets": [
+    "Data",
+    "Summary"
+  ],
+  "udf_formula_hits": [
+    "MyCost"
+  ],
+  "vba_format": "era_lab"
+}
