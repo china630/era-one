@@ -1,0 +1,184 @@
+/* Светлая лента в духе WPS Writer. Вкладки переключают группы тулбара. */
+body.era-wps {
+  background: #f3f5f8;
+  color: #1c2430;
+}
+
+body.era-wps .era-topbar {
+  background: #ffffff;
+  border-bottom: 1px solid #e3e7ee;
+}
+
+body.era-wps .era-menubar {
+  background: #f7f8fb;
+  border-bottom: 1px solid #e3e7ee;
+  padding: 0 0.35rem;
+}
+
+body.era-wps .era-menu-btn {
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+body.era-wps .era-menu-btn[aria-label="File"] {
+  background: #2f6fed;
+  color: #fff;
+}
+
+body.era-wps .era-menu-btn[aria-label="File"]:hover {
+  background: #245ed0;
+  color: #fff;
+}
+
+.era-ribbon-tabs {
+  display: flex;
+  gap: 0.15rem;
+  align-items: flex-end;
+  padding: 0.35rem 0.5rem 0;
+  background: #f7f8fb;
+  border-bottom: 1px solid #e3e7ee;
+  overflow-x: auto;
+}
+
+.era-ribbon-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  border-bottom: none;
+  background: transparent;
+  color: #3d4a5c;
+  font: 600 0.82rem/1.2 system-ui, "Segoe UI", sans-serif;
+  padding: 0.4rem 0.75rem 0.45rem;
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.era-ribbon-tab:hover {
+  background: #eef2f8;
+}
+
+.era-ribbon-tab.is-active {
+  background: #fff;
+  color: #1c2430;
+  border-color: #e3e7ee;
+  box-shadow: inset 0 -2px 0 #2f6fed;
+}
+
+body.era-wps .era-toolbar-rail {
+  background: #fff;
+  border-bottom: 1px solid #e3e7ee;
+}
+
+body.era-wps .era-toolbar {
+  flex-wrap: wrap;
+  gap: 0.25rem 0.15rem;
+  min-height: 2.6rem;
+}
+
+body.era-wps .era-toolbar [data-ribbon] {
+  display: none;
+}
+
+body.era-wps.era-ribbon-home .era-toolbar [data-ribbon~="home"],
+body.era-wps.era-ribbon-insert .era-toolbar [data-ribbon~="insert"],
+body.era-wps.era-ribbon-layout .era-toolbar [data-ribbon~="layout"],
+body.era-wps.era-ribbon-review .era-toolbar [data-ribbon~="review"],
+body.era-wps.era-ribbon-view .era-toolbar [data-ribbon~="view"] {
+  display: flex;
+}
+
+body.era-wps .era-toolbar-secondary[data-ribbon] {
+  margin-left: auto;
+}
+
+.era-docs-start {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2.5rem;
+}
+
+.era-docs-start h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.45rem;
+  font-weight: 650;
+}
+
+.era-docs-start-lead {
+  margin: 0 0 1rem;
+  color: #5c6b7e;
+}
+
+.era-docs-start-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.era-docs-start-card {
+  text-align: left;
+  background: #fff;
+  border: 1px solid #e3e7ee;
+  border-radius: 8px;
+  padding: 0.85rem 0.9rem;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+.era-docs-start-card:hover {
+  border-color: #2f6fed;
+}
+
+.era-docs-start-card strong {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.era-docs-start-card span {
+  color: #5c6b7e;
+  font-size: 0.82rem;
+}
+
+.era-docs-start-recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #e3e7ee;
+  border-radius: 8px;
+}
+
+.era-docs-start-recent li + li {
+  border-top: 1px solid #eef1f5;
+}
+
+.era-docs-start-recent button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0.65rem 0.85rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.era-docs-start-recent button:hover {
+  background: #f4f7fc;
+}
+
+.era-docs-start-empty {
+  color: #5c6b7e;
+  background: #fff;
+  border: 1px dashed #d5dbe4;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+@media (max-width: 720px) {
+  .era-ribbon-tab {
+    padding-inline: 0.55rem;
+  }
+  body.era-wps .era-nav {
+    overflow-x: auto;
+  }
+}

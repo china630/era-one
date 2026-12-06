@@ -7,8 +7,9 @@
   <link rel="stylesheet" href="/office-assets/office.css"/>
   <link rel="stylesheet" href="/office-assets/menubar.css"/>
   <link rel="stylesheet" href="page-flow.css"/>
+  <link rel="stylesheet" href="/office-assets/ribbon.css"/>
 </head>
-<body class="era-app era-docs-app" data-line="office" data-sku="docs">
+<body class="era-app era-docs-app era-wps era-ribbon-home" data-line="office" data-sku="docs">
   <header class="era-topbar">
     <a class="era-brand" href="/drive/" data-icon="brand">
       <span class="era-brand-mark">ERA Office</span>
@@ -48,7 +49,7 @@
 
   <nav id="menubar" class="era-menubar" aria-label="Document menus">
     <div class="era-menu">
-      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">File</button>
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true" aria-label="File">Файл</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="file.new"><span>New</span></button>
         <button type="button" class="era-menu-item" data-cmd="file.newTemplate"><span>New from template…</span></button>
@@ -87,7 +88,7 @@
       </div>
     </div>
     <div class="era-menu">
-      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Edit</button>
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true" aria-label="Edit">Правка</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="edit.undo"><span>Undo</span><span class="hint">Ctrl+Z</span></button>
         <button type="button" class="era-menu-item" data-cmd="edit.redo"><span>Redo</span><span class="hint">Ctrl+Y</span></button>
@@ -109,7 +110,7 @@
       </div>
     </div>
     <div class="era-menu">
-      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">View</button>
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true" aria-label="View">Вид</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="view.printLayout"><span>Print layout</span></button>
         <button type="button" class="era-menu-item" data-cmd="view.modes"><span>Read / Outline modes…</span></button>
@@ -126,7 +127,7 @@
       </div>
     </div>
     <div class="era-menu">
-      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Insert</button>
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true" aria-label="Insert">Вставка</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="insert.image"><span>Image</span></button>
         <button type="button" class="era-menu-item" data-cmd="insert.table"><span>Table</span></button>
@@ -177,7 +178,7 @@
       </div>
     </div>
     <div class="era-menu">
-      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Format</button>
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true" aria-label="Format">Формат</button>
       <div class="era-menu-panel" role="menu">
         <div class="era-submenu">
           <button type="button" class="era-menu-item era-submenu-btn" data-cmd="format.textMenu" data-icon="bold" aria-haspopup="true"><span>Text</span><span class="era-submenu-caret" aria-hidden="true">›</span></button>
@@ -257,7 +258,7 @@
       </div>
     </div>
     <div class="era-menu">
-      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Tools</button>
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true" aria-label="Tools">Сервис</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="tools.spelling"><span>Spelling</span></button>
         <button type="button" class="era-menu-item" data-cmd="tools.grammar"><span>Grammar / Editor…</span></button>
@@ -277,7 +278,7 @@
       </div>
     </div>
     <div class="era-menu">
-      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true">Help</button>
+      <button type="button" class="era-menu-btn" aria-expanded="false" aria-haspopup="true" aria-label="Help">Справка</button>
       <div class="era-menu-panel" role="menu">
         <button type="button" class="era-menu-item" data-cmd="help.shortcuts"><span>Keyboard shortcuts</span></button>
         <button type="button" class="era-menu-item" data-cmd="help.about"><span>About ERA Documents</span></button>
@@ -320,14 +321,14 @@
 
     <div class="era-toolbar-rail">
     <div id="toolbar" class="era-toolbar era-menubar-toolbar" role="toolbar" aria-label="Formatting">
-      <div class="era-toolbar-group era-toolbar-file">
+      <div class="era-toolbar-group era-toolbar-file" data-ribbon="home insert layout review view">
         <button id="newDocBtn" type="button" class="era-icon-btn" data-icon="add" title="New document" aria-label="New document"></button>
         <button id="snapshotBtn" type="button" class="era-icon-btn" data-icon="save" title="Save" aria-label="Save"></button>
         <button id="importBtn" type="button" class="era-icon-btn" data-icon="upload" title="Import" aria-label="Import"></button>
         <button id="exportBtn" type="button" class="era-icon-btn" data-icon="download" title="Export" aria-label="Export"></button>
       </div>
       <span class="sep" aria-hidden="true"></span>
-      <div class="era-toolbar-group">
+      <div class="era-toolbar-group" data-ribbon="home view">
         <button id="undoBtn" type="button" class="era-icon-btn" data-icon="undo" title="Undo" aria-label="Undo"></button>
         <button id="redoBtn" type="button" class="era-icon-btn" data-icon="redo" title="Redo" aria-label="Redo"></button>
         <button id="printBtn" type="button" class="era-icon-btn" data-icon="print" title="Print" aria-label="Print"></button>
@@ -343,7 +344,9 @@
         </select>
       </div>
       <span class="sep" aria-hidden="true"></span>
-      <div class="era-toolbar-group">
+      <div class="era-toolbar-group" data-ribbon="home">
+        <button id="styleH1Btn" type="button" class="era-btn" aria-label="H1">H1</button>
+        <button id="styleH2Btn" type="button" class="era-btn" aria-label="H2">H2</button>
         <select id="styleSelect" class="era-input" aria-label="Paragraph style" title="Styles">
           <option value="p">Normal text</option>
           <option value="quote">Quote</option>
@@ -384,7 +387,7 @@
         </div>
       </div>
       <span class="sep" aria-hidden="true"></span>
-      <div class="era-toolbar-group">
+      <div class="era-toolbar-group" data-ribbon="home">
         <button id="boldBtn" type="button" class="era-icon-btn" data-icon="bold" data-tip="Bold" data-shortcut="Ctrl+B" aria-label="Bold"></button>
         <button id="italicBtn" type="button" class="era-icon-btn" data-icon="italic" data-tip="Italic" data-shortcut="Ctrl+I" aria-label="Italic"></button>
         <button id="underlineBtn" type="button" class="era-icon-btn" data-icon="underline" data-tip="Underline" data-shortcut="Ctrl+U" aria-label="Underline"></button>
@@ -393,13 +396,20 @@
         <input id="highlightInput" type="color" value="#fff59d" data-tip="Highlight color" aria-label="Highlight"/>
       </div>
       <span class="sep" aria-hidden="true"></span>
-      <div class="era-toolbar-group">
+      <div class="era-toolbar-group" data-ribbon="home insert">
         <button id="linkBtn" type="button" class="era-icon-btn" data-icon="link" data-tip="Insert link" data-shortcut="Ctrl+K" aria-label="Insert link"></button>
         <button id="commentBtn" type="button" class="era-icon-btn" data-icon="comment" data-tip="Add comment" data-shortcut="Ctrl+Alt+M" aria-label="Add comment"></button>
         <button id="imageTbBtn" type="button" class="era-icon-btn" data-icon="image" data-tip="Insert image" aria-label="Insert image"></button>
+        <button id="ribbonImageBtn" type="button" class="era-btn" aria-label="Insert image from ribbon">Рисунок</button>
+        <button id="ribbonTableBtn" type="button" class="era-btn" aria-label="Insert table">Таблица</button>
+        <button id="ribbonBreakBtn" type="button" class="era-btn" aria-label="Page break">Разрыв</button>
+        <button id="ribbonHeaderBtn" type="button" class="era-btn">Колонтитул</button>
+        <button id="ribbonFooterBtn" type="button" class="era-btn">Нижний колонтитул</button>
+        <button id="ribbonPageNumBtn" type="button" class="era-btn">Номер страницы</button>
       </div>
       <span class="sep" aria-hidden="true"></span>
-      <div class="era-toolbar-group">
+      <div class="era-toolbar-group" data-ribbon="home layout">
+        <button id="ribbonPageSetupBtn" type="button" class="era-btn" aria-label="Page setup">Параметры страницы</button>
         <div class="era-btn-menu" id="alignMenu">
           <button type="button" class="era-icon-btn era-btn-menu-trigger" data-icon="alignLeft" data-tip="Align" aria-label="Align">
             <span class="era-btn-menu-caret" aria-hidden="true">▾</span>
@@ -446,8 +456,12 @@
         <button id="superBtn" type="button" class="era-icon-btn" data-icon="superscript" data-tip="Superscript" aria-label="Superscript"></button>
         <button id="subBtn" type="button" class="era-icon-btn" data-icon="subscript" data-tip="Subscript" aria-label="Subscript"></button>
       </div>
-      <div class="era-toolbar-secondary">
-        <input id="findInput" type="search" class="era-input era-find-input" placeholder="Find" aria-label="Find in document"/>
+      <div class="era-toolbar-group" data-ribbon="review view">
+        <button id="ribbonWordCountBtn" type="button" class="era-btn" aria-label="Word count">Статистика</button>
+        <button id="ribbonPrintLayoutBtn" type="button" class="era-btn" aria-label="Print layout">Разметка</button>
+      </div>
+      <div class="era-toolbar-secondary" data-ribbon="home review">
+        <input id="findInput" type="search" class="era-input era-find-input" placeholder="Найти" aria-label="Find in document"/>
         <label class="era-find-case" title="Match case"><input id="findMatchCase" type="checkbox"/> Aa</label>
         <button id="findPrevBtn" type="button" class="era-btn" title="Find previous (Shift+Enter)" aria-label="Find previous">↑</button>
         <button id="findNextBtn" type="button" class="era-icon-btn" data-icon="search" title="Find next" aria-label="Find next"></button>
@@ -459,6 +473,13 @@
 
     <div class="era-canvas-wrap era-workspace-split">
       <div class="era-desk era-doc-desk" style="flex:1 1 28rem;min-width:0">
+        <section id="docsStart" class="era-docs-start" hidden>
+          <h2>Документы</h2>
+          <p class="era-docs-start-lead">Недавние файлы и шаблоны. Новый документ — кнопка «+» на ленте.</p>
+          <div id="docsStartTemplates" class="era-docs-start-grid"></div>
+          <ul id="docsStartRecent" class="era-docs-start-recent"></ul>
+          <p id="docsStartEmpty" class="era-docs-start-empty" hidden>Пока нет недавних документов. Создайте новый или выберите шаблон.</p>
+        </section>
         <div class="era-doc-sheet-frame">
           <div class="era-doc-ruler-corner" aria-hidden="true"></div>
           <div id="docRuler" class="era-doc-ruler era-doc-ruler-h" aria-label="Horizontal ruler" data-tip="Drag indent marker">
@@ -1042,6 +1063,7 @@
   <script src="/office-assets/era-chrome.js"></script>
   <script src="/office-assets/shell.js"></script>
   <script src="/office-assets/toolbar-chrome.js"></script>
+  <script src="/office-assets/ribbon.js"></script>
   <script src="page-flow.js"></script>
   <script src="app.js"></script>
   <script src="later.js"></script>

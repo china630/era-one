@@ -3464,6 +3464,7 @@ async function verifyCommsIntent(id) {
 }
 
 async function loadDoc(id) {
+  hideDocsStart();
   if (!(await verifyCommsIntent(id))) return;
   const params = new URLSearchParams(location.search);
   const exp = params.get('intent_exp');
@@ -3553,6 +3554,93 @@ function offerDraftRestore(kind, id) {
       },
     ],
   });
+}
+
+async function createFromTemplateEntry(entry) {
+  if (!entry || !window.EraScenarioDepth) return;
+  const loaded = await EraScenarioDepth.loadTemplate(entry);
+  const { tenantId, userId } = identity();
+  const name = (entry.title || 'doc') + '-' + Date.now() + '.erad';
+  const res = await officeFetch('/api/v1/docs', {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({
+      tenant_id: tenantId,
+      user_id: userId,
+      name,
+      document: loaded.data,
+    }),
+  });
+  if (!res.ok) {
+    setAuthStatus('Create from template failed: ' + res.status, true);
+    return;
+  }
+  const data = await res.json();
+  location.href = '/docs/' + data.drive_object_id;
+}
+
+function hideDocsStart() {
+  const start = document.getElementById('docsStart');
+  if (start) start.hidden = true;
+  const frame = document.querySelector('.era-doc-sheet-frame');
+  if (frame) frame.hidden = false;
+}
+
+async function fillDocsStart() {
+  const grid = document.getElementById('docsStartTemplates');
+  const list = document.getElementById('docsStartRecent');
+  const empty = document.getElementById('docsStartEmpty');
+  if (grid) {
+    grid.textContent = '';
+    try {
+      if (window.EraScenarioDepth && EraScenarioDepth.loadManifest) {
+        const man = await EraScenarioDepth.loadManifest();
+        (man.templates || [])
+          .filter((t) => t.kind === 'docs')
+          .forEach((entry) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'era-docs-start-card';
+            const title = document.createElement('strong');
+            title.textContent = entry.title || entry.id || 'Шаблон';
+            const hint = document.createElement('span');
+            hint.textContent = entry.description || '';
+            btn.appendChild(title);
+            btn.appendChild(hint);
+            btn.addEventListener('click', () => {
+              createFromTemplateEntry(entry).catch(() => {});
+            });
+            grid.appendChild(btn);
+          });
+      }
+    } catch (_) {}
+  }
+  if (!list) return;
+  list.textContent = '';
+  const items =
+    window.EraScenarioDepth && EraScenarioDepth.listRecent
+      ? EraScenarioDepth.listRecent(8).filter((x) => x.kind === 'docs' || !x.kind)
+      : [];
+  if (empty) empty.hidden = items.length > 0;
+  items.forEach((it) => {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = it.title || it.id || it.path || 'Документ';
+    btn.addEventListener('click', () => openRecentItem(it));
+    li.appendChild(btn);
+    list.appendChild(li);
+  });
+}
+
+function showDocsStart() {
+  const start = document.getElementById('docsStart');
+  if (start) start.hidden = false;
+  const frame = document.querySelector('.era-doc-sheet-frame');
+  if (frame) frame.hidden = true;
+  setDocMeta('Выберите документ');
+  setDocTitleUI('Документы', false);
+  fillDocsStart().catch(() => {});
 }
 
 async function createDocumentFromTemplate() {
@@ -5246,11 +5334,5 @@ docId = pathDocId();
 if (docId) {
   loadDoc(docId).catch(() => {});
 } else if (localStorage.getItem('era_token')) {
-  setDocMeta('Creating Untitled…');
-  setDocTitleUI('Untitled', false);
-  createDocument().catch(() => {
-    blocksEl.innerHTML =
-      '<p class="era-empty">Could not create a document. Use File → New.</p>';
-    setDocMeta('No document open');
-  });
+  showDocsStart();
 }
