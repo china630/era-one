@@ -181,9 +181,7 @@ fn build_content_xml(doc: &EradDocument) -> String {
             }
             BlockType::ColumnBreak => {
                 ordered_n = 0;
-                body.push_str(
-                    r#"<text:p text:style-name="Standard">— Column break —</text:p>"#,
-                );
+                body.push_str(r#"<text:p text:style-name="Standard">— Column break —</text:p>"#);
             }
             BlockType::Heading => {
                 ordered_n = 0;
@@ -197,11 +195,7 @@ fn build_content_xml(doc: &EradDocument) -> String {
                 let is_ordered = matches!(block.list_type, Some(ListType::Ordered))
                     || matches!(
                         block.list_marker,
-                        Some(
-                            ListMarker::Decimal
-                                | ListMarker::LowerAlpha
-                                | ListMarker::LowerRoman
-                        )
+                        Some(ListMarker::Decimal | ListMarker::LowerAlpha | ListMarker::LowerRoman)
                     );
                 if is_ordered {
                     if block.list_restart || ordered_n == 0 {
@@ -263,7 +257,9 @@ fn build_content_xml(doc: &EradDocument) -> String {
                 } else {
                     para_style(block)
                 };
-                body.push_str(&format!(r#"<text:p text:style-name="{style}">{t}</text:p>"#));
+                body.push_str(&format!(
+                    r#"<text:p text:style-name="{style}">{t}</text:p>"#
+                ));
             }
         }
     }
@@ -403,11 +399,7 @@ mod tests {
         styles
     }
 
-    fn blk(
-        id: &str,
-        block_type: BlockType,
-        inlines: Vec<InlineSpan>,
-    ) -> Block {
+    fn blk(id: &str, block_type: BlockType, inlines: Vec<InlineSpan>) -> Block {
         Block {
             id: id.into(),
             block_type,
@@ -434,6 +426,8 @@ mod tests {
             letter_spacing: None,
             text_effect: None,
             tab_stops_mm: None,
+            table_spans: None,
+            table_col_widths: None,
             inlines,
         }
     }
@@ -489,11 +483,7 @@ mod tests {
         let mut img = blk("img", BlockType::Image, vec![]);
         img.image_url = Some("drive://obj/img1".into());
 
-        let mut list = blk(
-            "li",
-            BlockType::ListItem,
-            vec![InlineSpan::plain("Item")],
-        );
+        let mut list = blk("li", BlockType::ListItem, vec![InlineSpan::plain("Item")]);
         list.list_type = Some(ListType::Bullet);
         list.list_marker = Some(ListMarker::Square);
 

@@ -5,7 +5,7 @@ use quick_xml::events::Event;
 use quick_xml::Reader;
 use zip::ZipArchive;
 
-use crate::model::{Block, BlockType, EradDocument, InlineSpan, ListType, TextAlign};
+use crate::model::{Block, BlockType, EradDocument, InlineSpan, ListType, TableSpan, TextAlign};
 
 const W_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -22,10 +22,7 @@ pub fn import_docx(data: &[u8]) -> Result<EradDocument> {
 }
 
 fn local_name(name: &[u8]) -> Vec<u8> {
-    name.rsplit(|b| *b == b':')
-        .next()
-        .unwrap_or(name)
-        .to_vec()
+    name.rsplit(|b| *b == b':').next().unwrap_or(name).to_vec()
 }
 
 /// Resolve `&…;` from quick-xml 0.41 `Event::GeneralRef` (entities no longer
@@ -116,11 +113,13 @@ fn blank_para() -> Block {
         image_wrap: None,
         image_width_pct: None,
         table_cells: None,
-            border_css: None,
-            shading: None,
-            letter_spacing: None,
-            text_effect: None,
-            tab_stops_mm: None,
+        border_css: None,
+        shading: None,
+        letter_spacing: None,
+        text_effect: None,
+        tab_stops_mm: None,
+        table_spans: None,
+        table_col_widths: None,
         inlines: Vec::new(),
     }
 }
@@ -154,6 +153,8 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
     let mut tbl_rows: Vec<Vec<String>> = Vec::new();
     let mut tbl_row: Vec<String> = Vec::new();
     let mut tc_text = String::new();
+    let mut tbl_spans: Vec<TableSpan> = Vec::new();
+    let mut pending_colspan: u32 = 1;
 
     loop {
         match reader.read_event_into(&mut buf) {
@@ -164,12 +165,23 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
                 } else if in_body && name == b"tbl" {
                     in_tbl = true;
                     tbl_rows.clear();
+                    tbl_spans.clear();
                     // Do not set legacy_features_dropped for tables (Wave F mid).
                 } else if in_tbl && name == b"tr" {
                     tbl_row.clear();
                 } else if in_tbl && name == b"tc" {
                     in_tc = true;
                     tc_text.clear();
+                    pending_colspan = 1;
+                } else if in_tbl && in_tc && name == b"gridSpan" {
+                    for attr in e.attributes().flatten() {
+                        if local_name(attr.key.as_ref()) == b"val" {
+                            pending_colspan = String::from_utf8_lossy(&attr.value)
+                                .parse::<u32>()
+                                .unwrap_or(1)
+                                .max(1);
+                        }
+                    }
                 } else if in_body && !in_tbl && name == b"p" {
                     in_p = true;
                     p_style = None;
@@ -187,9 +199,7 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
                 } else if in_p && name == b"ilvl" {
                     for attr in e.attributes().flatten() {
                         if local_name(attr.key.as_ref()) == b"val" {
-                            list_level = String::from_utf8_lossy(&attr.value)
-                                .parse()
-                                .unwrap_or(0);
+                            list_level = String::from_utf8_lossy(&attr.value).parse().unwrap_or(0);
                         }
                     }
                 } else if in_p && name == b"numId" {
@@ -303,7 +313,21 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
                 } else if name == b"r" {
                     in_r = false;
                 } else if name == b"tc" && in_tc {
+                    let col = tbl_row.len() as u32;
+                    let row = tbl_rows.len() as u32;
                     tbl_row.push(tc_text.clone());
+                    if pending_colspan > 1 {
+                        tbl_spans.push(TableSpan {
+                            row,
+                            col,
+                            rowspan: 1,
+                            colspan: pending_colspan,
+                        });
+                        for _ in 1..pending_colspan {
+                            tbl_row.push(String::new());
+                        }
+                    }
+                    pending_colspan = 1;
                     tc_text.clear();
                     in_tc = false;
                 } else if name == b"tr" && in_tbl {
@@ -319,9 +343,13 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
                         .collect::<Vec<_>>()
                         .join("\n");
                     block.table_cells = Some(tbl_rows.clone());
+                    if !tbl_spans.is_empty() {
+                        block.table_spans = Some(tbl_spans.clone());
+                    }
                     block.inlines = vec![InlineSpan::plain(tsv)];
                     doc.blocks.push(block);
                     tbl_rows.clear();
+                    tbl_spans.clear();
                     in_tbl = false;
                 } else if name == b"p" && in_p {
                     if let Some(mut block) = current_block.take() {
@@ -378,11 +406,7 @@ fn parse_document_xml(xml: &str) -> Result<EradDocument> {
 pub fn minimal_docx(paragraphs: &[&str]) -> Result<Vec<u8>> {
     let body: String = paragraphs
         .iter()
-        .map(|p| {
-            format!(
-                r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>{p}</w:t></w:r></w:p>"#
-            )
-        })
+        .map(|p| format!(r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>{p}</w:t></w:r></w:p>"#))
         .collect();
     let document_xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -467,8 +491,14 @@ mod tests {
         let docx = fixture_docx(&body).unwrap();
         let doc = import_docx(&docx).unwrap();
         assert_eq!(doc.plain_text(), "Bold and italic");
-        assert!(doc.blocks[0].inlines.iter().any(|s| s.bold && s.text == "Bold"));
-        assert!(doc.blocks[0].inlines.iter().any(|s| s.italic && s.text == "italic"));
+        assert!(doc.blocks[0]
+            .inlines
+            .iter()
+            .any(|s| s.bold && s.text == "Bold"));
+        assert!(doc.blocks[0]
+            .inlines
+            .iter()
+            .any(|s| s.italic && s.text == "italic"));
     }
 
     #[test]

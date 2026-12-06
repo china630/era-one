@@ -184,15 +184,22 @@ function estimatePages() {
   return Math.max(1, Math.ceil(countWords() / 250) || 0);
 }
 
+function pageCountForStatus() {
+  const n = blocksEl && parseInt(blocksEl.dataset.pageCount || '', 10);
+  if (n > 0) return n;
+  return estimatePages();
+}
+
 function updateWordCount() {
   const el = document.getElementById('wordCount');
   if (!el) return;
+  const words = countWords();
+  const pages = pageCountForStatus();
   const selText = selectionPlainText();
-  if (selText.trim()) {
-    el.textContent = countWordsInText(selText) + ' sel · ' + countWords() + ' words';
-  } else {
-    el.textContent = countWords() + ' words';
-  }
+  const wordPart = selText.trim()
+    ? countWordsInText(selText) + ' в выделении · ' + words + ' слов'
+    : words + ' слов';
+  el.textContent = wordPart + ' · ' + pages + ' стр.';
 }
 
 function openWordCountDialog() {
@@ -422,6 +429,93 @@ function deleteTableCol(block, colIdx) {
   block.table_cells = cells;
   syncTableTsv(block);
   return true;
+}
+
+function tableSpans(block) {
+  return Array.isArray(block.table_spans) ? block.table_spans : [];
+}
+
+function spanCovers(span, r, c) {
+  const rs = Math.max(1, span.rowspan || 1);
+  const cs = Math.max(1, span.colspan || 1);
+  return r >= span.row && r < span.row + rs && c >= span.col && c < span.col + cs;
+}
+
+function tableCellCovered(block, r, c) {
+  return tableSpans(block).some((s) => spanCovers(s, r, c) && !(s.row === r && s.col === c));
+}
+
+function rememberTableFocus(el, block) {
+  if (el._eraTblFocus) return;
+  el._eraTblFocus = true;
+  el.addEventListener('focusin', (ev) => {
+    const td = ev.target.closest && ev.target.closest('td');
+    if (!td || !el.contains(td)) return;
+    block._focusCell = { r: parseInt(td.dataset.r, 10) || 0, c: parseInt(td.dataset.c, 10) || 0 };
+  });
+}
+
+function mergeTableRight(block) {
+  const cells = tableCellsFromBlock(block).map((row) => row.slice());
+  if (!cells.length || !cells[0].length) return false;
+  const focus = block._focusCell || { r: 0, c: 0 };
+  const r = Math.min(focus.r, cells.length - 1);
+  const c = Math.min(focus.c, cells[r].length - 1);
+  const spans = tableSpans(block).map((s) => Object.assign({}, s));
+  let origin = spans.find((s) => s.row === r && s.col === c);
+  if (!origin) {
+    origin = { row: r, col: c, rowspan: 1, colspan: 1 };
+    spans.push(origin);
+  }
+  const nextCol = c + Math.max(1, origin.colspan || 1);
+  if (nextCol >= cells[r].length) return false;
+  origin.colspan = Math.max(1, origin.colspan || 1) + 1;
+  block.table_spans = spans.filter((s) => {
+    if (s === origin) return true;
+    return !spanCovers(origin, s.row, s.col);
+  });
+  return true;
+}
+
+function unmergeTableCell(block) {
+  const focus = block._focusCell || { r: 0, c: 0 };
+  const spans = tableSpans(block).filter((s) => !(s.row === focus.r && s.col === focus.c));
+  block.table_spans = spans.length ? spans : null;
+  return true;
+}
+
+function wireColumnResize(el, block) {
+  el.querySelectorAll('.era-col-resize').forEach((handle) => {
+    handle.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const table = el.querySelector('table');
+      if (!table) return;
+      const ci = parseInt(handle.dataset.c, 10) || 0;
+      const cols = (tableCellsFromBlock(block)[0] || []).length || 1;
+      const widths =
+        block.table_col_widths && block.table_col_widths.length === cols
+          ? block.table_col_widths.slice()
+          : Array.from({ length: cols }, () => Math.round(100 / cols));
+      const startX = ev.clientX;
+      const startW = widths[ci] || Math.round(100 / cols);
+      const onMove = (e2) => {
+        const tableW = table.getBoundingClientRect().width || 1;
+        const delta = ((e2.clientX - startX) / tableW) * 100;
+        widths[ci] = Math.min(80, Math.max(8, Math.round(startW + delta)));
+        const col = table.querySelectorAll('col')[ci];
+        if (col) col.style.width = widths[ci] + '%';
+      };
+      const onUp = () => {
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        block.table_col_widths = widths;
+        scheduleAutosave();
+      };
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+    });
+  });
 }
 
 function clearFindHighlight() {
@@ -1354,9 +1448,40 @@ function applyPageChrome() {
     strip.hidden = false;
   }
   syncPrintChrome();
+  if (blocksEl && blocksEl.querySelector('.doc-block')) {
+    reflowPages();
+    updateWordCount();
+  }
 }
 
 let printLayoutOn = true;
+let pageReflowTimer = null;
+
+function pageFlowHooks() {
+  return {
+    enabled: printLayoutOn,
+    onChrome: function () {
+      const hi = document.getElementById('headerInput');
+      const fi = document.getElementById('footerInput');
+      if (hi && docState.header && document.activeElement !== hi) hi.value = docState.header.text || '';
+      if (fi && docState.footer && document.activeElement !== fi) fi.value = docState.footer.text || '';
+      scheduleAutosave();
+    },
+  };
+}
+
+function reflowPages() {
+  if (!window.EraPageFlow || !blocksEl) return;
+  EraPageFlow.layout(blocksEl, docState, pageFlowHooks());
+}
+
+function schedulePageReflow() {
+  clearTimeout(pageReflowTimer);
+  pageReflowTimer = setTimeout(() => {
+    reflowPages();
+    updateWordCount();
+  }, 60);
+}
 
 function updatePrintLayoutHint(pageH) {
   let hint = document.getElementById('printLayoutHint');
@@ -1375,10 +1500,12 @@ function updatePrintLayoutHint(pageH) {
   const h = pageH || parseInt(getComputedStyle(document.documentElement).getPropertyValue('--era-page-h-px'), 10) || 1123;
   const contentH = Math.max(blocksEl.scrollHeight, blocksEl.offsetHeight || 0);
   const pages = Math.max(1, Math.ceil(contentH / h));
+  const laid = blocksEl && parseInt(blocksEl.dataset.pageCount || '', 10);
+  const shown = laid > 0 ? laid : pages;
   hint.textContent =
-    'Print layout preview · ~' +
-    pages +
-    ' page frame(s) (CSS stack — not a layout engine). Toggle View → Print layout.';
+    'Листы: ' +
+    shown +
+    '. Разбивка по абзацам — длинный абзац не режется по строкам.';
 }
 
 function togglePrintLayout() {
@@ -1388,8 +1515,8 @@ function togglePrintLayout() {
   applyPageChrome();
   setAuthStatus(
     printLayoutOn
-      ? 'Print layout on (CSS page frames; not Word pagination engine)'
-      : 'Print layout off',
+      ? 'Постраничный вид включён'
+      : 'Постраничный вид выключен',
     false
   );
 }
@@ -1572,17 +1699,38 @@ function renderBlocks() {
       }
     } else if (type === 'table') {
       const rows = tableCellsFromBlock(block);
-      let html = '<table class="era-doc-table"><tbody>';
+      const colCount = rows.reduce((m, r) => Math.max(m, r.length), 1);
+      const widths =
+        block.table_col_widths && block.table_col_widths.length === colCount
+          ? block.table_col_widths
+          : null;
+      let html = '<table class="era-doc-table"><colgroup>';
+      for (let ci = 0; ci < colCount; ci++) {
+        html += widths
+          ? '<col style="width:' + widths[ci] + '%"/>'
+          : '<col/>';
+      }
+      html += '</colgroup><tbody>';
       rows.forEach((r, ri) => {
         html += '<tr>';
         r.forEach((c, ci) => {
+          if (tableCellCovered(block, ri, ci)) return;
+          const origin = tableSpans(block).find((s) => s.row === ri && s.col === ci);
+          const colspan = origin ? Math.max(1, origin.colspan || 1) : 1;
+          const rowspan = origin ? Math.max(1, origin.rowspan || 1) : 1;
           html +=
             '<td contenteditable="true" data-r="' +
             ri +
             '" data-c="' +
             ci +
-            '">' +
+            '"' +
+            (colspan > 1 ? ' colspan="' + colspan + '"' : '') +
+            (rowspan > 1 ? ' rowspan="' + rowspan + '"' : '') +
+            '>' +
             escapeHtml(c) +
+            (ri === 0
+              ? '<span class="era-col-resize" data-c="' + ci + '" contenteditable="false"></span>'
+              : '') +
             '</td>';
         });
         html += '</tr>';
@@ -1593,9 +1741,34 @@ function renderBlocks() {
         '<button type="button" class="era-btn era-tbl-row">+ Row</button> ' +
         '<button type="button" class="era-btn era-tbl-col">+ Col</button> ' +
         '<button type="button" class="era-btn era-tbl-del-row">− Row</button> ' +
-        '<button type="button" class="era-btn era-tbl-del-col">− Col</button>' +
+        '<button type="button" class="era-btn era-tbl-del-col">− Col</button> ' +
+        '<button type="button" class="era-btn era-tbl-merge" aria-label="Merge cells right">Объединить</button> ' +
+        '<button type="button" class="era-btn era-tbl-unmerge" aria-label="Unmerge cells">Разъединить</button>' +
         '</div>';
       el.innerHTML = html;
+      rememberTableFocus(el, block);
+      wireColumnResize(el, block);
+      const mergeBtn = el.querySelector('.era-tbl-merge');
+      const unmergeBtn = el.querySelector('.era-tbl-unmerge');
+      if (mergeBtn) {
+        mergeBtn.addEventListener('click', () => {
+          pushUndo();
+          if (!mergeTableRight(block)) {
+            setAuthStatus('Нечего объединять справа', true);
+            return;
+          }
+          renderBlocks();
+          scheduleAutosave();
+        });
+      }
+      if (unmergeBtn) {
+        unmergeBtn.addEventListener('click', () => {
+          pushUndo();
+          unmergeTableCell(block);
+          renderBlocks();
+          scheduleAutosave();
+        });
+      }
       el.querySelectorAll('td[contenteditable]').forEach((td) => {
         td.addEventListener('blur', () => {
           const prev = blockText(block);
@@ -1805,6 +1978,7 @@ function renderBlocks() {
     el.dataset.line = String(line++);
   });
   paintPeerCursors();
+  reflowPages();
   updateWordCount();
 }
 
@@ -2111,6 +2285,7 @@ function onBlockInput(blockId, el) {
     scheduleAutosave();
   }, 200);
   updateWordCount();
+  schedulePageReflow();
 }
 
 function onBlockKeydown(e, blockId, el) {
@@ -3106,6 +3281,8 @@ function syncHeaderFooterFromInputs() {
   docState.footer.different_first = df;
   syncPrintChrome();
   scheduleAutosave();
+  if (blocksEl) delete blocksEl.dataset.flowSig;
+  reflowPages();
 }
 
 async function setLink() {
@@ -4981,6 +5158,39 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
     e.preventDefault();
     redoEdit();
+  }
+  const inField = e.target && e.target.closest && e.target.closest('input, textarea, select');
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !inField) {
+    const k = e.key.toLowerCase();
+    if (!e.shiftKey && k === 'b') {
+      e.preventDefault();
+      toggleMark('bold');
+    } else if (!e.shiftKey && k === 'i') {
+      e.preventDefault();
+      toggleMark('italic');
+    } else if (!e.shiftKey && k === 'u') {
+      e.preventDefault();
+      toggleMark('underline');
+    } else if (!e.shiftKey && k === 'f') {
+      e.preventDefault();
+      const find = document.getElementById('findInput');
+      if (find) find.focus();
+    } else if (!e.shiftKey && k === 'h') {
+      e.preventDefault();
+      openReplaceDialog();
+    } else if (!e.shiftKey && k === 's') {
+      e.preventDefault();
+      doSave();
+    } else if (!e.shiftKey && k === 'p') {
+      e.preventDefault();
+      if (docsMenuHandlers['file.print']) docsMenuHandlers['file.print']();
+    } else if (!e.shiftKey && k === 'k') {
+      e.preventDefault();
+      setLink();
+    } else if (k === 'enter') {
+      e.preventDefault();
+      insertPageBreak();
+    }
   }
   if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
     e.preventDefault();

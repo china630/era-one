@@ -107,6 +107,22 @@ impl InlineSpan {
     }
 }
 
+/// Объединение ячеек таблицы. Покрытые ячейки остаются в `table_cells` пустыми
+/// заполнителями, чтобы сетка была прямоугольной.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TableSpan {
+    pub row: u32,
+    pub col: u32,
+    #[serde(default = "default_span")]
+    pub rowspan: u32,
+    #[serde(default = "default_span")]
+    pub colspan: u32,
+}
+
+fn default_span() -> u32 {
+    1
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Block {
     pub id: String,
@@ -173,6 +189,12 @@ pub struct Block {
     /// Wave H: tab stops in mm, comma-separated (e.g. "36,72,108").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tab_stops_mm: Option<String>,
+    /// Объединения ячеек (origin + span). Покрытые клетки — пустые строки в `table_cells`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table_spans: Option<Vec<TableSpan>>,
+    /// Ширина колонок в процентах от таблицы (по индексу колонки).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table_col_widths: Option<Vec<u32>>,
     #[serde(default)]
     pub inlines: Vec<InlineSpan>,
 }
@@ -205,6 +227,8 @@ impl Block {
             letter_spacing: None,
             text_effect: None,
             tab_stops_mm: None,
+            table_spans: None,
+            table_col_widths: None,
             inlines: vec![InlineSpan::plain(text)],
         }
     }
@@ -447,5 +471,27 @@ mod wave_j_tests {
         assert_eq!(m.title, "Act");
         assert_eq!(m.author, "ERA");
         assert_eq!(m.keywords, "mid,docs");
+    }
+
+    #[test]
+    fn table_span_json_roundtrip() {
+        let mut doc = EradDocument::empty();
+        doc.blocks[0].block_type = BlockType::Table;
+        doc.blocks[0].table_cells = Some(vec![vec!["A".into(), String::new()]]);
+        doc.blocks[0].table_spans = Some(vec![TableSpan {
+            row: 0,
+            col: 0,
+            rowspan: 1,
+            colspan: 2,
+        }]);
+        doc.blocks[0].table_col_widths = Some(vec![70, 30]);
+        let json = serde_json::to_string(&doc).expect("ser");
+        let back: EradDocument = serde_json::from_str(&json).expect("de");
+        assert_eq!(back.blocks[0].table_spans, doc.blocks[0].table_spans);
+        assert_eq!(back.blocks[0].table_col_widths, Some(vec![70, 30]));
+        let legacy = r#"{"id":"x","block_type":"paragraph","inlines":[{"text":"hi"}]}"#;
+        let block: Block = serde_json::from_str(legacy).expect("legacy block");
+        assert!(block.table_spans.is_none());
+        assert!(block.table_col_widths.is_none());
     }
 }

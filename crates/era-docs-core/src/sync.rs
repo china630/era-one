@@ -454,6 +454,8 @@ fn copy_block_attrs(from: &Block, id: String, inlines: Vec<InlineSpan>) -> Block
         letter_spacing: from.letter_spacing.clone(),
         text_effect: from.text_effect.clone(),
         tab_stops_mm: from.tab_stops_mm.clone(),
+        table_spans: from.table_spans.clone(),
+        table_col_widths: from.table_col_widths.clone(),
         inlines,
     }
 }
@@ -648,11 +650,7 @@ pub fn apply_op(doc: &mut EradDocument, op: &DocOp) {
                     block.list_restart = *v;
                 }
                 if let Some(v) = style_name {
-                    block.style_name = if v.is_empty() {
-                        None
-                    } else {
-                        Some(v.clone())
-                    };
+                    block.style_name = if v.is_empty() { None } else { Some(v.clone()) };
                 }
             }
         }
@@ -777,13 +775,13 @@ mod sync_tests {
             block_id: block_id.clone(),
             offset: 5,
             text: " world".into(),
-                    marks: None,
+            marks: None,
         });
         log.append(DocOp::InsertText {
             block_id: block_id.clone(),
             offset: 5,
             text: "!".into(),
-                    marks: None,
+            marks: None,
         });
 
         let merged = log.replay(doc);
@@ -800,7 +798,7 @@ mod sync_tests {
             block_id,
             offset: 0,
             text: "A".into(),
-                    marks: None,
+            marks: None,
         });
         assert_eq!(log.ops_since(0).len(), 1);
         assert_eq!(log.ops_since(1).len(), 0);
@@ -944,7 +942,7 @@ mod sync_tests {
             block_id: "b1".into(),
             offset: 0,
             text: "XX".into(),
-                    marks: None,
+            marks: None,
         };
         let t = del.transform_against(&ins);
         match t {
@@ -1187,7 +1185,10 @@ mod sync_tests {
             marks: None,
         }];
         let merged = merge_concurrent(doc, &ops);
-        assert!(merged.blocks[0].inlines.iter().any(|s| s.bold && s.text == "cd"));
+        assert!(merged.blocks[0]
+            .inlines
+            .iter()
+            .any(|s| s.bold && s.text == "cd"));
         assert!(merged.plain_text().starts_with('!'));
     }
 }
