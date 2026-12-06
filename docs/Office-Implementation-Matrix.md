@@ -1,6 +1,6 @@
 # ERA Office — Implementation Matrix (прослеживаемость)
 
-**Дата:** 13 августа 2026 г. (SSOT sync: edition Scaffold rollup = detail AC rows; Pilot-ready unchanged)  
+**Дата:** 7 декабря 2026 г. (page sheets — не новый AC; Scaffold ✅ lab без изменений; Pilot-ready / `ga` не закрыты)  
 **Назначение:** PRD AC-O* → код → тест → **Scaffold BE only**.  
 **Готовность продукта (UI/TE/Pilot):** [`Office-Product-Readiness-Matrix.md`](Office-Product-Readiness-Matrix.md) — канон v1.3.  
 **Система:** [`Office-Acceptance-System.md`](products/Office-Acceptance-System.md)  
@@ -153,6 +153,7 @@ Scaffold rollup = worst of **detail AC rows** (all ✅ lab). This is **not** Pro
 | R-O3 | OpLog ≠ OT; UTF-8 byte offsets | `docs-engine/src/sync.rs` | **closed (lite)** — UTF-8 char-boundary + insert OT / DeleteRange×Insert; full CRDT still out of scope (PRD AC-O1 narrowed) |
 | R-O4 | Soft license / shared `dev-only-change-in-prod` JWT | engines `auth.rs` + `license_from_env` | **closed** — prod-like (`ERA_PRODUCTION`/`STRICT`/`ERA_ENV=production`/`ERA_ENV_PRODUCTION`) rejects default JWT secret (empty→401) and ignores `ERA_OFFICE_DEV` |
 | R-O5 | AC-O8 VerifyIntent not in docs UI | `ui/docs` | **closed** — SPA + `/verify-intent` |
+| R-O6 | Page layout ≠ line-box Word | `ui/docs/web/page-flow.js` | **open 🟡** — листы A4/Letter по высоте блока; длинный абзац не режется. Нет PRD negative path → не Scaffold ✅. Pilot-ready [ ]. Proof: [`reports/office-page-flow-20261207.log`](../reports/office-page-flow-20261207.log) |
 
 ## Как обновлять
 

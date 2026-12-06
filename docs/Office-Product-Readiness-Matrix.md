@@ -1,6 +1,6 @@
 # ERA Office — Product Readiness Matrix (один экран)
 
-**Дата:** 13 августа 2026 г.  
+**Дата:** 7 декабря 2026 г.  
 **Канон:** [`ERA-Product-Acceptance-Standard.md`](products/ERA-Product-Acceptance-Standard.md) **v1.3** §3.4  
 **Назначение:** ответ на «матрица готовности / можно ли показывать / продавать».  
 **Не путать с** [`Office-Implementation-Matrix.md`](Office-Implementation-Matrix.md) (= только Scaffold BE / AC).  
@@ -19,7 +19,7 @@
 | Издание | Gate | Scaffold BE | UI | Demo / Tech Eval | Pilot lab | Pilot field | Edition | Sell / show |
 |---------|------|-------------|----|------------------|-----------|-------------|---------|-------------|
 | **ERA Drive** | ✅ | ✅ | ✅ + W2 search + LATER preview + **ERA+ lock** + e2e | 🟡 TE-D* UI ready; живая подпись технаря открыта | ✅ RT lab | [ ] RT-O09 | `mvp` | файловый Drive **с оговорками TE sign-off** |
-| **ERA Documents** | ✅ | ✅ PutVersion + snapshot reopen lab (RT-O09 field open) | ✅ A–B+F+W2+LATER+**ERA+** + **NX–NC** extras (mentions/pageless/chips/PDF) + DP-D + e2e | 🟡 TE-DOC* UI ready; живая подпись технаря открыта | ✅ Docs RT lab | [ ] RT-O09 | `mvp` | текст **не Word**, но толще lite; TE sign-off открыт |
+| **ERA Documents** | ✅ | ✅ PutVersion + snapshot reopen lab (RT-O09 field open) | ✅ A–B+F+W2+LATER+**ERA+** + **NX–NC** + page sheets 2026-12 **🟡** (block flow, не line-box) + ribbon/start | 🟡 TE-DOC* UI ready; живая подпись технаря открыта | ✅ Docs RT lab | [ ] RT-O09 | `mvp` | текст **не Word**; TE sign-off открыт |
 | **ERA Tables** | ✅ | ✅ PutVersion flush/reopen lab (T4 co-edit lite; field open) | ✅ A+C+F+W2+LATER+**ERA+** + **TA–TF** + **NX–NC** (named fn/FILTER scalar/pivot lite/Drive) + DP-T + e2e | 🟡 TE-T* UI ready; живая подпись технаря открыта | 🟡 | [ ] | `mvp` | **не** Excel twin; ladder+extras deep; TE sign-off открыт |
 | **ERA Presentations** | ✅ | ✅ PutVersion put_deck/reopen lab (field open) | ✅ A+D+F+W2+LATER+**ERA+** + **PA–PF** + **NX–NC** (Q&A/embed/notes co-edit) + DP-P + e2e | 🟡 TE-P UI ready; живая подпись открыта | 🟡 | [ ] | `mvp` | thin deck **не** PowerPoint twin; ladder+extras deep; TE sign-off открыт |
 | **ERA Projects** | ✅ | ✅ AC-PR4 fail-closed lab (field open) | ✅ E+F+W2+**LATER**: swimlanes + e2e + `.eraj` New/Open | 🟡 TE-PR + TE-PR05 `.eraj`; живая подпись открыта | 🟡 | [ ] | `mvp` | `.eraj` Drive board; не MS Project / Gantt |
@@ -71,7 +71,7 @@
 | Продукт | Пакет | Уровень |
 |---------|-------|---------|
 | Drive | `ui/drive` + shell | ✅ fluid + folder tree + W2 search + LATER preview + ERA+ lock |
-| Documents | `ui/docs` + shell | ✅ A–B+F+W2+LATER+ERA+ (ODT/section/…) |
+| Documents | `ui/docs` + shell | ✅ A–B+F+W2+LATER+ERA+; page sheets 2026-12 🟡 block-flow |
 | Tables | `ui/tables` + shell | ✅ A+C+F+W2+LATER+ERA+ (ODS/freeze/…) |
 | Presentations | `ui/presentations` + shell | ✅ A+D+F+W2+LATER+ERA+ ODP |
 | Projects | `ui/projects` + shell | ✅ E+F+W2+LATER swimlanes |
@@ -87,7 +87,7 @@
 | Вопрос | Ответ |
 |--------|-------|
 | Backend/gates (Platform) | **Да (lab)** — AC Scaffold ✅; field RT-O09 / TE open |
-| UI линейки Platform | Drive/Docs/Tables/Pres/Projects/Office AI ✅ (Collab A–G + W2 + LATER + **ERA+** live; Never remain slots) |
+| UI линейки Platform | Drive/Docs/Tables/Pres/Projects/Office AI ✅ как SPA (Collab + ERA+). Documents page sheets 🟡 (не line-box Word). Never-слоты остаются |
 | Кодить / демо **lab** Platform + Solo 4 SKU | **Да** — pack [`Office-Stage-Solo-Lab-Demo.md`](Office-Stage-Solo-Lab-Demo.md) (`dist/office-solo-lab/`) |
 | Solo = четыре Store-продукта из одного exe | **Да в коде**; public first = Docs+Tables NSIS (Win10 1809+); Pres/Projects later; listing/EV — [`SKU-Distro`](Office-Stage-Solo-SKU-Distro.md) `[ ]` |
 | Corporate desktop | **Shell готов** — [`Corp-Lab-Demo`](Office-Stage-Corp-Lab-Demo.md); содержимое/TE = Platform A |

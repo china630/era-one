@@ -1,0 +1,17 @@
+office page-flow closeout 2026-12-07
+branch: cursor/office-wps-ribbon-6b6f
+--- node ui/docs/web/page-flow.test.js ---
+page-flow.test.js ok
+--- cargo +stable test --locked --offline -p era-docs-core --lib table_ ---
+
+running 4 tests
+test convert::docx_import::tests::import_wave_f_table_cells ... ok
+test convert::docx_export::tests::export_wave_f_table_roundtrip ... ok
+test model::wave_j_tests::table_span_json_roundtrip ... ok
+test convert::docx_export::tests::table_colspan_exports_gridspan_and_imports ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 40 filtered out; finished in 0.00s
+
+--- acceptance consistency ---
+Acceptance consistency check (canon v1.3) - /workspace
+PASS - no banned false-green / false-ga prose; SSOT files present.

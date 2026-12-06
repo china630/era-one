@@ -1,7 +1,7 @@
 # ERA Office — Gap-лист до реального пилота
 
 **Версия:** 1.5  
-**Дата:** 13 августа 2026 г.  
+**Дата:** 7 декабря 2026 г.  
 **Статус:** Active — **field RT-O09** (lab AuthZ/OT residuals closed)  
 **Product backlog (Tables, UI):** [`Office-Tech-Eval-Gap-List.md`](Office-Tech-Eval-Gap-List.md) — **главный приоритет**  
 **Связано:** [`Office-Pilot-Readiness-Checklist.md`](Office-Pilot-Readiness-Checklist.md) · [`Office-Implementation-Matrix.md`](Office-Implementation-Matrix.md) · [`ERA-Documents-vs-Word.md`](ERA-Documents-vs-Word.md) · [`products/PRD-Office-MVP.md`](products/PRD-Office-MVP.md) · [`adr/0026-sovereign-office-engine.md`](adr/0026-sovereign-office-engine.md) · canon [`archive/office-stage/Office-Stage-OGA-Spec.md`](archive/office-stage/Office-Stage-OGA-Spec.md)
@@ -37,6 +37,7 @@
 | Mail→Drive / Documents | ✅ clients in `ui/mail` | full Office+Comms compose |
 | office compose | ✅ volume + migrate + health | lab `up --wait` log |
 | docs-engine | ✅ Rust `:8142` + `doc_sessions` PG + WS UI | field `-UseCompose` RT-O07 |
+| Page layout Documents | 🟡 листы по высоте блока (`page-flow.js`); merge ячеек в `.erad` | line-box, PDF = геометрия листа. Не Pilot-ready, не `ga` |
 | Office MVP bundle | ✅ `editions-office.yaml` | field sign-off RT-O09 |
 | SBOM zero GPL | CI job + `office-sbom-gate` | [x] O-PILOT gate PASS |
 
