@@ -4,6 +4,7 @@
 
 pub mod canonical;
 pub mod convert;
+pub mod layout;
 pub mod model;
 pub mod spans;
 pub mod sync;

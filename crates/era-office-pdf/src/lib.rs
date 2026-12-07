@@ -163,7 +163,8 @@ fn render_rust_basic(job: &PdfJob) -> Result<Vec<u8>> {
         let x = margins.left_mm;
         let layer_ref = doc.get_page(current_page).get_layer(layer);
 
-        if page_idx == 0 && !job.title.is_empty() {
+        // Documents уже разбиты по строкам; заголовок файла не съедает тело первой страницы.
+        if page_idx == 0 && !job.title.is_empty() && job.product != PdfProduct::Docs {
             write_line(&layer_ref, &font_bold, title_size, x, y, &job.title);
             y -= line_height_mm * 2.0;
         }

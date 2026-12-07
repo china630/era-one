@@ -153,7 +153,7 @@ Scaffold rollup = worst of **detail AC rows** (all ✅ lab). This is **not** Pro
 | R-O3 | OpLog ≠ OT; UTF-8 byte offsets | `docs-engine/src/sync.rs` | **closed (lite)** — UTF-8 char-boundary + insert OT / DeleteRange×Insert; full CRDT still out of scope (PRD AC-O1 narrowed) |
 | R-O4 | Soft license / shared `dev-only-change-in-prod` JWT | engines `auth.rs` + `license_from_env` | **closed** — prod-like (`ERA_PRODUCTION`/`STRICT`/`ERA_ENV=production`/`ERA_ENV_PRODUCTION`) rejects default JWT secret (empty→401) and ignores `ERA_OFFICE_DEV` |
 | R-O5 | AC-O8 VerifyIntent not in docs UI | `ui/docs` | **closed** — SPA + `/verify-intent` |
-| R-O6 | Page layout ≠ line-box Word | `ui/docs/web/page-flow.js` | **open 🟡** — листы A4/Letter по высоте блока; длинный абзац не режется. Нет PRD negative path → не Scaffold ✅. Pilot-ready [ ]. Proof: [`reports/office-page-flow-20261207.log`](../reports/office-page-flow-20261207.log) |
+| R-O6 | Page layout ≠ Word line engine | `ui/docs/web/page-flow.js`, `crates/era-docs-core/src/layout.rs` | **open 🟡** — листы A4 и перенос по строкам с widow/orphan (2/2); PDF Docs использует ту же сетку 6 мм. Нет PRD negative path → не Scaffold ✅. Нет словарных переносов. Pilot-ready [ ]. |
 
 ## Как обновлять
 

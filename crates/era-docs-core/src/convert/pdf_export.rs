@@ -3,32 +3,13 @@
 use anyhow::Result;
 use era_office_pdf::{PdfJob, PdfMargins, PdfPage, PdfPageSize, PdfProduct, render_pdf};
 
-use crate::model::{Block, BlockType, EradDocument};
+use crate::layout::{paginate_document, spec_for_page};
+use crate::model::EradDocument;
 
 fn html_esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
-}
-
-fn block_plain_text(block: &Block) -> String {
-    block.inlines.iter().map(|s| s.text.as_str()).collect()
-}
-
-fn table_lines(block: &Block) -> Vec<String> {
-    if let Some(ref cells) = block.table_cells {
-        if !cells.is_empty() {
-            return cells
-                .iter()
-                .map(|row| row.join("\t"))
-                .collect();
-        }
-    }
-    let text = block_plain_text(block);
-    text.lines()
-        .filter(|l| !l.is_empty())
-        .map(|l| l.to_string())
-        .collect()
 }
 
 /// Map document blocks to simplified print pages (plain text lines).
@@ -46,61 +27,20 @@ pub fn doc_to_pdf_job(doc: &EradDocument) -> PdfJob {
             }
         });
 
-    let mut pages: Vec<PdfPage> = vec![PdfPage::default()];
-    let mut current = 0usize;
-
-    for block in &doc.blocks {
-        match block.block_type {
-            BlockType::PageBreak | BlockType::SectionBreak | BlockType::ColumnBreak => {
-                pages.push(PdfPage::default());
-                current = pages.len() - 1;
-            }
-            BlockType::Heading => {
-                let level = block.heading_level.max(1).min(6);
-                let text = block_plain_text(block);
-                if !text.is_empty() {
-                    pages[current].lines.push(format!("{} {}", "#".repeat(level as usize), text));
-                }
-            }
-            BlockType::ListItem => {
-                let text = block_plain_text(block);
-                if !text.is_empty() {
-                    let prefix = match block.list_type {
-                        Some(crate::model::ListType::Ordered) => "1. ",
-                        _ => "• ",
-                    };
-                    pages[current].lines.push(format!("{prefix}{text}"));
-                }
-            }
-            BlockType::Table => {
-                pages[current].lines.extend(table_lines(block));
-            }
-            BlockType::Image => {
-                pages[current].lines.push("[image]".into());
-            }
-            BlockType::Toc => {
-                pages[current].lines.push("[table of contents]".into());
-            }
-            BlockType::Bookmark | BlockType::Footnote | BlockType::Endnote => {
-                let text = block_plain_text(block);
-                if !text.is_empty() {
-                    pages[current].lines.push(text);
-                }
-            }
-            BlockType::TextBox => {
-                let text = block_plain_text(block);
-                if !text.is_empty() {
-                    pages[current].lines.push(format!("[box] {text}"));
-                }
-            }
-            BlockType::Paragraph => {
-                let text = block_plain_text(block);
-                if !text.is_empty() {
-                    pages[current].lines.push(text);
-                }
-            }
-        }
-    }
+    let header_on = !doc.header.text.is_empty();
+    let spec = spec_for_page(
+        &doc.page.size,
+        &doc.page.orientation,
+        doc.page.margins_mm,
+        header_on,
+    );
+    let mut pages: Vec<PdfPage> = paginate_document(doc, &spec)
+        .into_iter()
+        .map(|page| PdfPage {
+            lines: page.lines.into_iter().map(|line| line.text).collect(),
+            ..PdfPage::default()
+        })
+        .collect();
 
     // Attach semantic HTML fragment per page for chrome backend / future fidelity (R03).
     for page in &mut pages {
@@ -190,7 +130,7 @@ pub fn export_pdf(doc: &EradDocument) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Block, InlineSpan};
+    use crate::model::{Block, BlockType, InlineSpan};
 
     #[test]
     fn export_pdf_magic_and_size() {
@@ -245,5 +185,19 @@ mod tests {
         let job = doc_to_pdf_job(&doc);
         assert!(job.pages[0].lines.iter().any(|l| l.contains("Title")));
         assert!(job.pages[0].lines.iter().any(|l| l.contains("Item")));
+    }
+
+    #[test]
+    fn long_paragraph_follows_pdf_line_grid() {
+        let mut doc = EradDocument::empty();
+        doc.page.size = "a4".into();
+        doc.page.orientation = "portrait".into();
+        doc.page.margins_mm = 20;
+        doc.header.text.clear();
+        doc.blocks = vec![Block::paragraph("p", "a".repeat(87 * 50))];
+        let job = doc_to_pdf_job(&doc);
+        assert!(job.pages.len() >= 2, "pages {}", job.pages.len());
+        assert_eq!(job.pages[0].lines.len(), 42);
+        assert_eq!(job.pages[0].lines[0].len(), 87);
     }
 }

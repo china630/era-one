@@ -37,7 +37,7 @@
 | Mail→Drive / Documents | ✅ clients in `ui/mail` | full Office+Comms compose |
 | office compose | ✅ volume + migrate + health | lab `up --wait` log |
 | docs-engine | ✅ Rust `:8142` + `doc_sessions` PG + WS UI | field `-UseCompose` RT-O07 |
-| Page layout Documents | 🟡 листы по высоте блока (`page-flow.js`); merge ячеек в `.erad` | line-box, PDF = геометрия листа. Не Pilot-ready, не `ga` |
+| Page layout Documents | 🟡 листы A4 + перенос по строкам, widow/orphan; PDF Docs на той же сетке | Словарные переносы и секции Word. Не Pilot-ready, не `ga` |
 | Office MVP bundle | ✅ `editions-office.yaml` | field sign-off RT-O09 |
 | SBOM zero GPL | CI job + `office-sbom-gate` | [x] O-PILOT gate PASS |
 

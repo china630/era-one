@@ -998,14 +998,35 @@ function focusBlockAt(blockId, offset) {
 }
 
 /** Restore a non-collapsed selection after re-render / mark apply. */
+function pieceForOffset(blockId, offset) {
+  const pieces = blockDomPieces(blockId);
+  if (!pieces.length) return null;
+  if (pieces.length === 1 && pieces[0].dataset.fragStart == null) {
+    return { el: pieces[0], local: offset };
+  }
+  const sorted = pieces.slice().sort(function (a, b) {
+    return (parseInt(a.dataset.fragStart, 10) || 0) - (parseInt(b.dataset.fragStart, 10) || 0);
+  });
+  for (let i = 0; i < sorted.length; i++) {
+    const el = sorted[i];
+    const s = parseInt(el.dataset.fragStart, 10) || 0;
+    const e = parseInt(el.dataset.fragEnd, 10);
+    const end = Number.isFinite(e) ? e : s;
+    if (offset < end || i === sorted.length - 1) return { el: el, local: Math.max(0, offset - s) };
+  }
+  return { el: sorted[0], local: offset };
+}
+
 function selectRangeInBlock(blockId, start, end) {
-  const el = blocksEl.querySelector('.doc-block[data-block-id="' + blockId + '"]');
+  const hit = pieceForOffset(blockId, Math.min(start, end));
+  const el = hit && hit.el;
   if (!el) return;
   el.focus();
   const sel = window.getSelection();
   if (!sel) return;
-  const a = Math.max(0, Math.min(start, end));
-  const b = Math.max(0, Math.max(start, end));
+  const base = parseInt(el.dataset.fragStart, 10) || 0;
+  const a = Math.max(0, Math.min(start, end) - base);
+  const b = Math.max(0, Math.max(start, end) - base);
   const p0 = pointInBlock(el, a);
   const p1 = pointInBlock(el, b);
   try {
@@ -1310,6 +1331,21 @@ function renderInlineHtml(block) {
     .join('');
 }
 
+function renderInlineSlice(block, start, end) {
+  const text = blockText(block);
+  const a = Math.max(0, Math.min(start, text.length));
+  const b = Math.max(a, Math.min(end, text.length));
+  const mid = splitInlinesAt(splitInlinesAt(block.inlines || [], a).right, b - a).left;
+  return renderInlineHtml({ inlines: mid.length ? mid : [{ text: text.slice(a, b) }] });
+}
+
+function blockDomPieces(blockId) {
+  if (!blocksEl) return [];
+  return Array.from(blocksEl.querySelectorAll('.doc-block[data-block-id="' + blockId + '"]')).filter(
+    (el) => !(el.closest && el.closest('.era-break-bin'))
+  );
+}
+
 function renderComments() {
   const ul = document.getElementById('commentsList');
   if (!ul) return;
@@ -1466,6 +1502,11 @@ function pageFlowHooks() {
       if (hi && docState.header && document.activeElement !== hi) hi.value = docState.header.text || '';
       if (fi && docState.footer && document.activeElement !== fi) fi.value = docState.footer.text || '';
       scheduleAutosave();
+    },
+    htmlSlice: function (blockId, start, end) {
+      const block = (docState.blocks || []).find((b) => b.id === blockId);
+      if (!block) return null;
+      return renderInlineSlice(block, start, end);
     },
   };
 }
@@ -2229,8 +2270,22 @@ function onBlockInput(blockId, el) {
   if (!block) return;
   const prev = blockText(block);
   // Preserve soft breaks; strip only a single trailing newline browsers often add.
-  let next = el.innerText || '';
-  if (next.endsWith('\n') && !prev.endsWith('\n')) next = next.slice(0, -1);
+  const pieces = blockDomPieces(blockId).filter((n) => n.dataset.fragStart != null);
+  let next;
+  if (pieces.length > 1) {
+    next = pieces
+      .slice()
+      .sort(function (a, b) {
+        return (parseInt(a.dataset.fragStart, 10) || 0) - (parseInt(b.dataset.fragStart, 10) || 0);
+      })
+      .map(function (n) {
+        return n.textContent || '';
+      })
+      .join('');
+  } else {
+    next = el.innerText || '';
+    if (next.endsWith('\n') && !prev.endsWith('\n')) next = next.slice(0, -1);
+  }
   if (prev === next) return;
   pushUndo();
   if (docState.track_changes) {

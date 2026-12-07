@@ -2,7 +2,7 @@
 
 **Версия:** 2.2  
 **Дата:** 7 декабря 2026 г.  
-**Статус:** Active — Product Readiness **🟡/❌** (см. [`Office-Product-Readiness-Matrix.md`](Office-Product-Readiness-Matrix.md)); page sheets 2026-12 = 🟡 block flow, не line-box и не Pilot-ready; gates `gate[x]`; RT-O09 open; edition `mvp` не `ga` · канон v1.3
+**Статус:** Active — Product Readiness **🟡/❌** (см. [`Office-Product-Readiness-Matrix.md`](Office-Product-Readiness-Matrix.md)); листы A4 и line-box 🟡 (widow/orphan, не Pilot-ready); gates `gate[x]`; RT-O09 open; edition `mvp` не `ga` · канон v1.3
 **PRD:** [`PRD-Office-MVP.md`](products/PRD-Office-MVP.md)  
 **Приёмка:** [`Office-Acceptance-System.md`](products/Office-Acceptance-System.md)  
 **Evidence:** [`Office-Evidence-Rules.md`](Office-Evidence-Rules.md)  
