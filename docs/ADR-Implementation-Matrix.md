@@ -352,6 +352,19 @@
 
 ---
 
+## ADR-0033 — Office Hybrid Solo ↔ Drive
+
+Перенумерован из дубля 0031 (тот номер — только Perimeter/Resolve).
+
+| Решение | Код | Тест |
+|---------|-----|------|
+| Карта path↔object, явный Save | `apps/era-office-desktop` `hybrid.rs` | команды `hybrid_*` |
+| Без фонового sync | — | вне v1 |
+
+**Итог:** ✅ v1 slice; continuous sync ❌
+
+---
+
 ## ADR-0022 — Detection Content Governance
 
 | Решение | Код | Тест |

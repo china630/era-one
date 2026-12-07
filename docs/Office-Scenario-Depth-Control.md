@@ -55,7 +55,7 @@ ui/* + era-*-core  ──► Platform Browser (Workspace)
 3. Solo bridge / Tauri — path I/O, license, SKU, OS shell; **не** второй Docs/Tables UI.  
 4. Platform-only (Drive ACL, co-edit WS, tenant JWT) не маскировать как «готово в Solo».  
 5. Приёмка глубины сценария: **один смысл** на Browser и на Solo pack (где сценарий не Platform-only).  
-6. Hybrid LocalFs↔Drive — ADR-0031 + PAPER-09 v1 slice (Solo map + preflight); continuous sync out of v1.
+6. Hybrid LocalFs↔Drive — ADR-0033 + PAPER-09 v1 slice (Solo map + preflight); continuous sync out of v1.
 
 **Анти-паттерн:** правка только desktop assets → рассинхрон.  
 **Контроль:** ревьюер сверяет путь изменения с §2.
@@ -566,7 +566,7 @@ ui/* + era-*-core  ──► Platform Browser (Workspace)
 | **NX–NC** | Donor extras ladder → deep §4.23–4.28 | [Wave-NX-NC-Plan](Office-Stage-SD-Wave-NX-NC-Plan.md) | [x] executed 2026-08-07 | Docs/Tables/Pres extras deep; walls stay (closed OOS 2026-08-13) |
 | **DP** | Deep polish DP-D/T/P §4.29 | [Wave-DP-Plan](Office-Stage-SD-Wave-DP-Plan.md) | [x] executed 2026-08-07 | thin-deep polish; canvas notes |
 | **Paper** | Полноценность на бумаге (~B 85–90%) | [Paper-Master](Office-Stage-Paper-Master-Plan.md) · [Remediation](Office-Stage-Paper-Remediation-Master-Plan.md) | `[x]` remediation DoD 2026-08-06 | Field TE/RT-O09/Store open |
-| — | Hybrid Solo↔Drive | Paper-09 / ADR-0031 | `[x]` v1 E2E cmds + UI | continuous sync out |
+| — | Hybrid Solo↔Drive | Paper-09 / ADR-0033 | `[x]` v1 E2E cmds + UI | continuous sync out |
 | **Script Mig** | VBA→Era Script migration (not VBA runtime) | [ADR-0032](adr/0032-office-vba-migration-not-runtime.md) · [Master](Office-Stage-Script-Migration-Master-Plan.md) · [Hardening H1–H4](Office-Stage-Script-Migration-Hardening-Plan.md) | `[x]` A–G + H1–H4 | sandbox M3r · MS-OVBA · M2 · Studio Solo mirror; TE human open |
 
 ### 4.22 Presentations co-edit (PAPER-01 / R01)
