@@ -1,7 +1,7 @@
 # ERA Office — индекс исполняемых этапов
 
 **Версия:** 2.5  
-**Дата:** 13 августа 2026 г.  
+**Дата:** 7 декабря 2026 г.  
 **Приёмка:** [`Office-Acceptance-System.md`](products/Office-Acceptance-System.md)  
 **Evidence:** [`Office-Evidence-Rules.md`](Office-Evidence-Rules.md)  
 **Канон:** [`ERA-Product-Acceptance-Standard.md`](products/ERA-Product-Acceptance-Standard.md)  
@@ -39,6 +39,7 @@ S0 docs Solo/Corp `[x]` → **S1** Lite/Missing `[x]` → **S2** core split (B0)
 Готовность Solo/Corporate → [`Office-Product-Readiness-Matrix.md`](Office-Product-Readiness-Matrix.md) § Desktop.  
 Направление после S5 (глубина сценариев, dual-target, гос/Store) → [`Office-Scenario-Depth-Control.md`](Office-Scenario-Depth-Control.md).  
 Последний executed: [Waves NX–NC](Office-Stage-SD-Wave-NX-NC-Plan.md) + [DP polish](Office-Stage-SD-Wave-DP-Plan.md) — donor extras → deep (§4.23–4.29), 2026-08-07.  
+**2026-12-07 page sheets + ribbon:** UI view 🟡 (разбивка по блокам, не line-box). Это не `gate[x]`, не новый Scaffold ✅ и не Pilot-ready. Edition остаётся `mvp`. Proof: [`reports/office-page-flow-20261207.log`](../reports/office-page-flow-20261207.log). AuthZ/license не менялись.  
 Ранее: PA–PF · TA–TF · D–M · A/B/C [archive](archive/office-stage/README.md).
 
 ---
