@@ -232,6 +232,8 @@ mod tests {
             letter_spacing: None,
             text_effect: None,
             tab_stops_mm: None,
+            table_spans: None,
+            table_col_widths: None,
             inlines,
         }
     }
@@ -289,12 +291,12 @@ mod tests {
         assert!(s.contains("1. "), "first item: {s}");
         assert!(s.contains("2. "), "second item: {s}");
         assert!(s.contains(r"\li360"), "level indent: {s}");
-        assert!(s.contains("1. Restart") || s.contains("Restart"), "restart: {s}");
-        // After restart the number should be 1 again.
         assert!(
-            s.matches("1. ").count() >= 2,
-            "expected restart to 1: {s}"
+            s.contains("1. Restart") || s.contains("Restart"),
+            "restart: {s}"
         );
+        // After restart the number should be 1 again.
+        assert!(s.matches("1. ").count() >= 2, "expected restart to 1: {s}");
     }
 
     /// Golden: fixed EradDocument → key substrings in RTF bytes.
@@ -319,12 +321,7 @@ mod tests {
         let mut img = blk("img", BlockType::Image, vec![]);
         img.image_url = Some("https://era.local/a.png".into());
 
-        doc.blocks = vec![
-            h,
-            blk("p", BlockType::Paragraph, vec![strike]),
-            table,
-            img,
-        ];
+        doc.blocks = vec![h, blk("p", BlockType::Paragraph, vec![strike]), table, img];
 
         let bytes = export_rtf(&doc);
         let s = String::from_utf8_lossy(&bytes);

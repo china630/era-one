@@ -37,10 +37,7 @@ pub fn looks_like_odt(data: &[u8]) -> bool {
 }
 
 fn local_name(name: &[u8]) -> Vec<u8> {
-    name.rsplit(|b| *b == b':')
-        .next()
-        .unwrap_or(name)
-        .to_vec()
+    name.rsplit(|b| *b == b':').next().unwrap_or(name).to_vec()
 }
 
 fn blank_para() -> Block {
@@ -65,11 +62,13 @@ fn blank_para() -> Block {
         image_wrap: None,
         image_width_pct: None,
         table_cells: None,
-            border_css: None,
-            shading: None,
-            letter_spacing: None,
-            text_effect: None,
-            tab_stops_mm: None,
+        border_css: None,
+        shading: None,
+        letter_spacing: None,
+        text_effect: None,
+        tab_stops_mm: None,
+        table_spans: None,
+        table_col_widths: None,
         inlines: Vec::new(),
     }
 }

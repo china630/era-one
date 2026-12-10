@@ -5,7 +5,7 @@ use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
 use crate::canonical::block_text;
-use crate::model::{Block, BlockType, EradDocument, ListType, TextAlign};
+use crate::model::{Block, BlockType, EradDocument, ListType, TableSpan, TextAlign};
 
 const W_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -35,6 +35,16 @@ fn table_cells(block: &Block) -> Vec<Vec<String>> {
         .filter(|l| !l.is_empty())
         .map(|l| l.split('\t').map(|c| c.to_string()).collect())
         .collect()
+}
+
+fn span_covering(spans: &[TableSpan], row: usize, col: usize) -> Option<&TableSpan> {
+    spans.iter().find(|s| {
+        let r0 = s.row as usize;
+        let c0 = s.col as usize;
+        let rs = s.rowspan.max(1) as usize;
+        let cs = s.colspan.max(1) as usize;
+        row >= r0 && row < r0 + rs && col >= c0 && col < c0 + cs
+    })
 }
 
 fn export_table_xml(block: &Block) -> String {
@@ -69,9 +79,21 @@ fn export_table_xml(block: &Block) -> String {
             .map(|_| r#"<w:gridCol w:w="2400"/>"#)
             .collect::<String>()
     ));
+    let spans = block.table_spans.clone().unwrap_or_default();
     for (ri, row) in rows.iter().enumerate() {
         out.push_str("<w:tr>");
         for c in 0..cols {
+            if let Some(origin) = span_covering(&spans, ri, c) {
+                let origin_cell = origin.row as usize == ri && origin.col as usize == c;
+                if !origin_cell {
+                    // Вертикальное продолжение — пустая ячейка vMerge. Горизонтальный
+                    // хвост уже учтён gridSpan у ячейки-начала.
+                    if origin.col as usize == c && ri > origin.row as usize {
+                        out.push_str(r#"<w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>"#);
+                    }
+                    continue;
+                }
+            }
             let text = row.get(c).map(|s| s.as_str()).unwrap_or("");
             let bold = has_header && ri == 0;
             let run = if bold {
@@ -85,8 +107,19 @@ fn export_table_xml(block: &Block) -> String {
                     xml_escape_text(text)
                 )
             };
+            let mut tc_pr = String::from(r#"<w:tcW w:w="2400" w:type="dxa"/>"#);
+            if let Some(origin) = span_covering(&spans, ri, c) {
+                let cs = origin.colspan.max(1);
+                let rs = origin.rowspan.max(1);
+                if cs > 1 {
+                    tc_pr.push_str(&format!(r#"<w:gridSpan w:val="{cs}"/>"#));
+                }
+                if rs > 1 {
+                    tc_pr.push_str(r#"<w:vMerge w:val="restart"/>"#);
+                }
+            }
             out.push_str(&format!(
-                r#"<w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/></w:tcPr><w:p>{run}</w:p></w:tc>"#
+                r#"<w:tc><w:tcPr>{tc_pr}</w:tcPr><w:p>{run}</w:p></w:tc>"#
             ));
         }
         out.push_str("</w:tr>");
@@ -113,9 +146,7 @@ pub fn export_docx(doc: &EradDocument) -> Result<Vec<u8>> {
             continue;
         }
         if block.block_type == BlockType::ColumnBreak {
-            body.push_str(
-                r#"<w:p><w:r><w:br w:type="column"/></w:r></w:p>"#,
-            );
+            body.push_str(r#"<w:p><w:r><w:br w:type="column"/></w:r></w:p>"#);
             continue;
         }
         if block.block_type == BlockType::Table {
@@ -164,16 +195,16 @@ pub fn export_docx(doc: &EradDocument) -> Result<Vec<u8>> {
             _ => {}
         }
         if block.align != TextAlign::Left {
-            p_pr.push_str(&format!(
-                r#"<w:jc w:val="{}"/>"#,
-                align_val(block.align)
-            ));
+            p_pr.push_str(&format!(r#"<w:jc w:val="{}"/>"#, align_val(block.align)));
         }
         if let Some(mm) = block.indent_mm {
             let tw = mm as i64 * 56;
             p_pr.push_str(&format!(r#"<w:ind w:left="{tw}"/>"#));
         }
-        if block.space_before_pt.is_some() || block.space_after_pt.is_some() || block.line_spacing.is_some() {
+        if block.space_before_pt.is_some()
+            || block.space_after_pt.is_some()
+            || block.line_spacing.is_some()
+        {
             let before = block.space_before_pt.unwrap_or(0) as i64 * 20;
             let after = block.space_after_pt.unwrap_or(0) as i64 * 20;
             let mut spacing = format!(r#"<w:spacing w:before="{before}" w:after="{after}""#);
@@ -232,13 +263,13 @@ pub fn export_docx(doc: &EradDocument) -> Result<Vec<u8>> {
                     }
                     if let Some(ref fam) = span.font_family {
                         let e = fam.replace('&', "&amp;").replace('<', "&lt;");
-                        body.push_str(&format!(
-                            r#"<w:rFonts w:ascii="{e}" w:hAnsi="{e}"/>"#
-                        ));
+                        body.push_str(&format!(r#"<w:rFonts w:ascii="{e}" w:hAnsi="{e}"/>"#));
                     }
                     if let Some(pt) = span.font_size_pt {
                         let half = pt * 2;
-                        body.push_str(&format!(r#"<w:sz w:val="{half}"/><w:szCs w:val="{half}"/>"#));
+                        body.push_str(&format!(
+                            r#"<w:sz w:val="{half}"/><w:szCs w:val="{half}"/>"#
+                        ));
                     }
                     if let Some(ref c) = span.color {
                         let hex = c.trim_start_matches('#').to_uppercase();
@@ -310,9 +341,17 @@ pub fn export_docx(doc: &EradDocument) -> Result<Vec<u8>> {
 
     let mut sect = format!(
         r#"<w:sectPr><w:pgSz w:w="{}" w:h="{}"/><w:pgMar w:top="{m}" w:right="{m}" w:bottom="{m}" w:left="{m}"/>"#,
-        if doc.page.size == "letter" { 12240 } else { 11906 },
+        if doc.page.size == "letter" {
+            12240
+        } else {
+            11906
+        },
         if doc.page.orientation == "landscape" {
-            if doc.page.size == "letter" { 12240 } else { 16838 }
+            if doc.page.size == "letter" {
+                12240
+            } else {
+                16838
+            }
         } else if doc.page.size == "letter" {
             15840
         } else {
@@ -442,11 +481,13 @@ mod tests {
                 image_wrap: None,
                 image_width_pct: None,
                 table_cells: None,
-            border_css: None,
-            shading: None,
-            letter_spacing: None,
-            text_effect: None,
-            tab_stops_mm: None,
+                border_css: None,
+                shading: None,
+                letter_spacing: None,
+                text_effect: None,
+                tab_stops_mm: None,
+                table_spans: None,
+                table_col_widths: None,
                 inlines: vec![InlineSpan {
                     text: "First".into(),
                     bold: false,
@@ -483,11 +524,13 @@ mod tests {
                 image_wrap: None,
                 image_width_pct: None,
                 table_cells: None,
-            border_css: None,
-            shading: None,
-            letter_spacing: None,
-            text_effect: None,
-            tab_stops_mm: None,
+                border_css: None,
+                shading: None,
+                letter_spacing: None,
+                text_effect: None,
+                tab_stops_mm: None,
+                table_spans: None,
+                table_col_widths: None,
                 inlines: vec![],
             },
             Block {
@@ -511,17 +554,21 @@ mod tests {
                 image_wrap: None,
                 image_width_pct: None,
                 table_cells: None,
-            border_css: None,
-            shading: None,
-            letter_spacing: None,
-            text_effect: None,
-            tab_stops_mm: None,
+                border_css: None,
+                shading: None,
+                letter_spacing: None,
+                text_effect: None,
+                tab_stops_mm: None,
+                table_spans: None,
+                table_col_widths: None,
                 inlines: vec![InlineSpan::plain("After break")],
             },
         ];
         let out = export_docx(&doc).unwrap();
         assert!(out.len() > 100);
-        assert!(out.windows(b"header1.xml".len()).any(|w| w == b"header1.xml"));
+        assert!(out
+            .windows(b"header1.xml".len())
+            .any(|w| w == b"header1.xml"));
         let reimport = import_docx(&out).unwrap();
         assert!(reimport.plain_text().contains("First"));
         assert!(reimport.plain_text().contains("After break"));
@@ -567,6 +614,8 @@ mod tests {
             letter_spacing: None,
             text_effect: None,
             tab_stops_mm: None,
+            table_spans: None,
+            table_col_widths: None,
             inlines: vec![InlineSpan::plain("H1\tH2\na\tb")],
         }];
         let out = export_docx(&doc).unwrap();
@@ -576,5 +625,76 @@ mod tests {
         let cells = back.blocks[0].table_cells.as_ref().unwrap();
         assert_eq!(cells[0], vec!["H1".to_string(), "H2".to_string()]);
         assert_eq!(cells[1], vec!["a".to_string(), "b".to_string()]);
+    }
+
+    #[test]
+    fn table_colspan_exports_gridspan_and_imports() {
+        use crate::model::TableSpan;
+        use std::io::Read;
+        let mut doc = EradDocument::empty();
+        doc.blocks = vec![Block {
+            id: "m".into(),
+            block_type: BlockType::Table,
+            heading_level: 0,
+            list_type: None,
+            align: TextAlign::Left,
+            line_spacing: None,
+            indent_mm: None,
+            space_before_pt: None,
+            space_after_pt: None,
+            list_level: 0,
+            list_marker: None,
+            list_restart: false,
+            style_name: None,
+            image_url: None,
+            bookmark_name: None,
+            lang: None,
+            box_width_pct: None,
+            image_wrap: None,
+            image_width_pct: None,
+            table_cells: Some(vec![vec!["A".into(), String::new(), "B".into()]]),
+            border_css: None,
+            shading: None,
+            letter_spacing: None,
+            text_effect: None,
+            tab_stops_mm: None,
+            table_spans: Some(vec![TableSpan {
+                row: 0,
+                col: 0,
+                rowspan: 1,
+                colspan: 2,
+            }]),
+            table_col_widths: Some(vec![40, 20, 40]),
+            inlines: vec![InlineSpan::plain("A\t\tB")],
+        }];
+        let out = export_docx(&doc).unwrap();
+        let xml = {
+            let mut archive = zip::ZipArchive::new(std::io::Cursor::new(out.clone())).unwrap();
+            let mut s = String::new();
+            archive
+                .by_name("word/document.xml")
+                .unwrap()
+                .read_to_string(&mut s)
+                .unwrap();
+            s
+        };
+        assert!(
+            xml.contains(r#"w:gridSpan w:val="2""#),
+            "docx xml missing gridSpan: {xml}"
+        );
+        let back = import_docx(&out).unwrap();
+        let table = back
+            .blocks
+            .iter()
+            .find(|b| b.block_type == BlockType::Table)
+            .expect("table block");
+        let spans = table.table_spans.as_ref().expect("spans");
+        assert_eq!(spans.len(), 1);
+        assert_eq!(spans[0].colspan, 2);
+        assert_eq!(spans[0].col, 0);
+        let cells = table.table_cells.as_ref().unwrap();
+        assert_eq!(cells[0][0], "A");
+        assert_eq!(cells[0].len(), 3);
+        assert_eq!(cells[0][2], "B");
     }
 }

@@ -148,7 +148,7 @@ test('docs find and word count', async ({ page }) => {
 
   await injectToken(page);
   await page.goto('/docs/doc-find-1');
-  await expect(page.locator('#wordCount')).toHaveText('2 words');
+  await expect(page.locator('#wordCount')).toHaveText('2 слова · 1 стр.');
 
   await page.locator('#findInput').fill('hello');
   await page.getByRole('button', { name: 'Find next' }).click();

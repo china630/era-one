@@ -1,0 +1,119 @@
+/* Листы Documents: серая доска, белая страница, поля задаёт page-flow.js */
+body.era-docs-app .era-doc-desk {
+  background: #e4e7ec;
+  padding: 1.25rem 0.75rem 2.5rem;
+}
+
+body.era-docs-app #blocks.era-page-stack {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 0 auto;
+}
+
+.era-sheet {
+  background: #fff;
+  color: #1a1d23;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 8px 24px rgba(16, 24, 40, 0.08);
+  margin: 0 auto 1.25rem;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.era-sheet-header,
+.era-sheet-footer-text {
+  min-height: 1.25rem;
+  font-size: 10pt;
+  color: #3d4654;
+  outline: none;
+  font-family: "Times New Roman", Times, serif;
+}
+
+.era-sheet-header {
+  padding: 0.55rem 0.85rem 0.2rem;
+  border-bottom: 1px solid transparent;
+}
+
+.era-sheet-header:focus,
+.era-sheet-footer-text:focus {
+  border-bottom-color: #c5d0de;
+  background: #f8fafc;
+}
+
+.era-sheet-footer {
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.2rem 0.85rem 0.55rem;
+}
+
+.era-sheet-footer-text {
+  flex: 1 1 auto;
+}
+
+.era-sheet-pagenum {
+  min-width: 1.5rem;
+  text-align: right;
+  font-size: 10pt;
+  color: #3d4654;
+  font-variant-numeric: tabular-nums;
+}
+
+.era-sheet-pagenum:empty {
+  display: none;
+}
+
+.era-break-marker {
+  height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: transparent;
+}
+
+.era-col-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 2;
+}
+
+.era-doc-table td {
+  position: relative;
+}
+
+@media (max-width: 860px) {
+  body.era-docs-app .era-doc-desk {
+    padding-left: 0.35rem;
+    padding-right: 0.35rem;
+  }
+  .era-sheet {
+    margin-bottom: 0.75rem;
+  }
+}
+
+@media print {
+  body.era-docs-app .era-doc-desk {
+    background: #fff;
+    padding: 0;
+  }
+  .era-sheet {
+    box-shadow: none;
+    margin: 0;
+    break-after: page;
+  }
+  .era-col-resize,
+  .era-table-ops,
+  .era-tbl-merge,
+  .era-tbl-unmerge {
+    display: none !important;
+  }
+}
