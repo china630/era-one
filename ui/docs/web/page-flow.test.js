@@ -66,4 +66,36 @@ const letter = pageBox({ size: 'letter', orientation: 'landscape', margins_mm: 2
 assert.strictEqual(letter.w, 1056);
 assert.strictEqual(letter.h, 816);
 
+const { metricsFor, wrapPlain, takeLineCount, paginateFlows } = require('./page-flow.js');
+
+const a4 = metricsFor({ size: 'a4', orientation: 'portrait', margins_mm: 20 }, false);
+assert.strictEqual(a4.charsPerLine, 87);
+assert.strictEqual(a4.linesPerPage, 42);
+assert.strictEqual(a4.widow, 2);
+assert.strictEqual(metricsFor({ size: 'a4', orientation: 'portrait', margins_mm: 20 }, true).linesPerPage, 41);
+
+const wrapped = wrapPlain('abcdefghijXY', 5).map((l) => l.text);
+assert.deepStrictEqual(wrapped, ['abcde', 'fghij', 'XY']);
+const hard = wrapPlain('ab\ncd', 10);
+assert.strictEqual(hard[1].start, 3);
+assert.strictEqual(hard[1].text, 'cd');
+
+assert.strictEqual(takeLineCount(5, 4, 4, 2, 2, true), 3);
+assert.strictEqual(takeLineCount(6, 1, 4, 2, 2, false), 0);
+assert.strictEqual(takeLineCount(3, 2, 4, 2, 2, false), 0);
+assert.strictEqual(takeLineCount(3, 4, 4, 2, 2, true), 3);
+
+const flows = [
+  {
+    kind: 'para',
+    id: 'p',
+    text: 'abcde',
+    lines: wrapPlain('abcde', 1),
+  },
+];
+const splitPages = paginateFlows(flows, { linesPerPage: 4, widow: 2, orphan: 2 });
+assert.strictEqual(splitPages.length, 2);
+assert.strictEqual(splitPages[0][0].lines.length, 3);
+assert.strictEqual(splitPages[1][0].lines.length, 2);
+
 console.log('page-flow.test.js ok');

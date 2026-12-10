@@ -166,7 +166,8 @@ fn render_rust_basic(job: &PdfJob) -> Result<Vec<u8>> {
         let mut content = Content::new();
         content.begin_text();
 
-        if page_idx == 0 && !job.title.is_empty() {
+        // Documents уже разбиты по строкам; заголовок файла не съедает тело первой страницы.
+        if page_idx == 0 && !job.title.is_empty() && job.product != PdfProduct::Docs {
             show_line(&mut content, Name(b"F2"), title_size, x, y, &job.title);
             y -= line_height_mm * 2.0;
         }
