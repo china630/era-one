@@ -131,14 +131,35 @@ func (h *Handler) handleInviteReply(user string, parsed ical.Event) {
 	h.Store.Put(target.Owner, target.UID, updated)
 }
 
+// safePrincipal — один сегмент пути (локальное имя или email), без схемы и «..».
+func safePrincipal(user string) (string, bool) {
+	if user == "" {
+		return "alice@mail.gov.az", true
+	}
+	if len(user) > 128 || strings.Contains(user, "..") {
+		return "", false
+	}
+	for _, c := range user {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case c == '.' || c == '_' || c == '%' || c == '+' || c == '-' || c == '@':
+		default:
+			return "", false
+		}
+	}
+	return user, true
+}
+
 // WellKnown redirects /.well-known/caldav to user calendar home.
 func WellKnown(st store.Backend) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		user := r.URL.Query().Get("user")
-		if user == "" {
-			user = "alice@mail.gov.az"
+		user, ok := safePrincipal(r.URL.Query().Get("user"))
+		if !ok {
+			http.Error(w, "invalid user", http.StatusBadRequest)
+			return
 		}
 		_ = st
+		// nosemgrep: semgrep.era.http-redirect -- user is one allowlisted path segment under /caldav/
 		http.Redirect(w, r, "/caldav/"+user+"/", http.StatusPermanentRedirect)
 	}
 }

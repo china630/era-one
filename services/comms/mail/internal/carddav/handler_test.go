@@ -64,3 +64,18 @@ func TestCardDAVPropfindMulti(t *testing.T) {
 		t.Fatalf("body %s", rec.Body.String())
 	}
 }
+
+func TestWellKnownUserAllowlist(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/.well-known/carddav?user=alice@mail.gov.az", nil)
+	WellKnown(rec, req)
+	if rec.Code != http.StatusPermanentRedirect || rec.Header().Get("Location") != "/carddav/alice@mail.gov.az/" {
+		t.Fatalf("code %d loc %q", rec.Code, rec.Header().Get("Location"))
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/.well-known/carddav?user=//evil.example", nil)
+	WellKnown(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("open redirect status %d loc %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
