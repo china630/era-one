@@ -1,7 +1,7 @@
 # ERA Office — UI / Product Baseline (Collab v2)
 
 **Статус:** Accepted (product direction)  
-**Дата:** 30 июля 2026 г.  
+**Дата:** 7 декабря 2026 г. (вид по умолчанию — лист; решение владельца)  
 **Связано:** [ADR-0026](adr/0026-sovereign-office-engine.md) · [Office-Tech-Eval-Checklist](Office-Tech-Eval-Checklist.md) · [Office-UI-Feature-Inventory](Office-UI-Feature-Inventory.md) · [Office-UI-Design-System](Office-UI-Design-System.md) · [Office-Product-Readiness-Matrix](Office-Product-Readiness-Matrix.md) · [Office-OSS-Delta](Office-OSS-Delta.md) · [Office-UI-Menu-Map](Office-UI-Menu-Map.md)  
 **Код shell:** `ui/office-shell` → workspace `/office-assets/`
 
@@ -9,12 +9,13 @@
 
 ## 1. Решение одной строкой
 
-> **База продукта = Collab Office** (класс Google Docs / Sheets **по ощущению работы**), в суверенном контуре.  
+> **Вид по умолчанию Documents — лист** (A4, поля, лента). Ориентир ощущения — WPS Writer, не копия один в один.  
+> **Один UI:** веб и десктоп (`apps/era-office-desktop`) показывают одни и те же `ui/docs` и `ui/office-shell`. Отдельного редактора в Tauri нет; Solo-skin только прячет tenant-хром.  
 > **TE checklist = floor** (минимальная планка живого показа).  
-> **Microsoft Office / VBA runtime = never** (не референс и не цель).  
+> **VBA runtime = never.** Пиксельный двойник Word не обещаем.  
 > Автоматизация Enterprise: миграция → Era Script ([ADR-0032](adr/0032-office-vba-migration-not-runtime.md)), не исполнение VBA.
 
-Не копируем MS Office. Не обещаем OnlyOffice/Collabora. Свой engine (ADR-0026), файлы только в ERA Drive.
+Свой engine (ADR-0026), файлы только в ERA Drive. OnlyOffice / Collabora / LibreOffice в runtime нет.
 
 ---
 
@@ -52,7 +53,7 @@ Inventory и UI-доработки ведутся от **Target**; Floor ост�
 ### 4.2 ERA Documents ≈ Docs lite
 
 **Must (target):**
-- Страница-документ (не «карточки» прототипа)  
+- Лист A4/Letter по умолчанию. Абзац выше остатка страницы режется по строкам (widow/orphan). Не лента карточек.  
 - H1–H3, lists, bold/italic/underline, links  
 - Прозрачное сохранение в Drive (autosave), не «Snapshot» как главная модель  
 - Co-edit: presence (имя/цвет) 2+ users  
@@ -68,7 +69,7 @@ Inventory и UI-доработки ведутся от **Target**; Floor ост�
 
 **Floor (уже/рядом):** create/open, H1/list/bold, WS sync, docx I/O, Drive bind.
 
-> **MS Office** = источник *возможностей* (formatting/lists/styles). Продуктовый UX остаётся Collab/Google-menubar. VBA / pixel-perfect Word = Never.
+> Возможности форматирования берём из класса офисных редакторов. UX листа и ленты — свой, с ориентиром WPS, не пиксельный Word. VBA runtime = never.
 
 ### 4.3 ERA Tables ≈ Sheets lite
 

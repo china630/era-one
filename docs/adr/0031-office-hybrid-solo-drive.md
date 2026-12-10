@@ -1,31 +1,5 @@
-# ADR-0031: Hybrid Solo ↔ ERA Drive
+# Перенаправлено
 
-**Дата:** 2026-08-06  
-**Статус:** Accepted  
-**Связано:** ADR-0026 · ADR-0028 (Class C Solo) · PAPER-09
+Решение Hybrid Solo ↔ ERA Drive перенумеровано в [ADR-0033](0033-office-hybrid-solo-drive.md).
 
-## Контекст
-
-Platform = Drive-authoritative; Solo = local FS. Нужен v1 «один файл — два мира» без continuous sync/CRDT.
-
-## Решения v1
-
-| Question | Decision |
-|----------|----------|
-| Source of truth when both exist | **Ask on open** (timestamp banner) |
-| Mapping store | `era-office-hybrid.json` in Solo app data dir |
-| Auth | Existing shell JWT/token; fail-closed without token |
-| Conflict | Last explicit Save wins + banner |
-| Air-gap Solo without tenant | Remains pure Class C local — hybrid disabled |
-
-## v1 happy path
-
-Solo open local → optional login → «Save to ERA Drive…» → PutVersion + map path↔object_id → later Open from Drive with confirm overwrite.
-
-## Out of v1
-
-Background sync · auto-merge · Mail attach roundtrip · multi-device CRDT.
-
-## Threat note
-
-Hybrid requires tenant connectivity; air-gapped Solo without Drive stays local-only (Class C).
+Номер **0031** принадлежит только [ERA Perimeter и ERA Resolve](0031-era-resolve-and-perimeter-editions.md).

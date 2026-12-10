@@ -1,4 +1,4 @@
-//! PAPER-09 — Solo ↔ Drive hybrid mapping (ADR-0031).
+//! PAPER-09 — Solo ↔ Drive hybrid mapping (ADR-0033).
 //! v1: local JSON map + fail-closed upload helper (requires token + server_url).
 
 use std::collections::HashMap;

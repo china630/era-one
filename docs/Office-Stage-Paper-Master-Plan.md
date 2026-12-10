@@ -23,7 +23,7 @@
 | PDF download | Docs (+ ideally Pres/Tables) without only-browser-print | `[x]` Docs+Pres+Tables (R03) |
 | Gov corpus CI | green | `[x]` PAPER-08 + CI `office-gov-corpus` |
 | Collab language | ADR-0028 one suite story | `[x]` |
-| Hybrid | ADR + v1 Solo↔Drive slice **or** documented forever-split | `[x]` ADR-0031 + Save/Open UI |
+| Hybrid | ADR + v1 Solo↔Drive slice **or** documented forever-split | `[x]` ADR-0033 + Save/Open UI |
 | Sign | in-repo LocalDev path + partner stub paper | `[x]` ADR-0030 + UI + Solo key |
 | Product paper | Paper-GA checklist; no fake `ga` without human TE | `[x]` checklist; Field open |
 
@@ -126,7 +126,7 @@ flowchart TB
 | Order | Wave | Notes |
 |-------|------|-------|
 | 10 | **07** | ✅ ADR-0030 + LocalDev |
-| 11 | **09** | ✅ ADR-0031 + Tauri slice |
+| 11 | **09** | ✅ ADR-0033 + Tauri slice |
 | 12 | **10** | ✅ Office-Paper-GA-Checklist |
 
 ---

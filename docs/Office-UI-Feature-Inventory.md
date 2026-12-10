@@ -78,7 +78,7 @@
 | DOC-PEER-CARET | Peer carets | target | ✅ | O-LITE Full: presence_caret relay in docs-engine |
 | DOC-PDF-PRINT | Download PDF / Print | target | ✅ | PAPER-03: engine PDF + browser print |
 | DOC-SIGN | LocalDev seal sign/verify | target | ✅ | PAPER-07/R07 ADR-0030; ≠ CryptoPro |
-| DOC-HYBRID-DRIVE | Save/Open Drive (Solo hybrid) | target | ✅ | PAPER-09/R09 ADR-0031 v1 |
+| DOC-HYBRID-DRIVE | Save/Open Drive (Solo hybrid) | target | ✅ | PAPER-09/R09 ADR-0033 v1 |
 | DOC-VERSIONS | Version history | target | ✅ | W2 Drive versions dialog |
 | DOC-REPLACE | Find and replace | target | ✅ | W2 |
 | DOC-IMAGE | Insert image | target | ✅ | O-LITE: Drive picker or URL; auth fetch for Drive objects |

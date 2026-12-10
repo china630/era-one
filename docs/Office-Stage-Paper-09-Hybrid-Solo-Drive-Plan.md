@@ -2,7 +2,7 @@
 
 **Дата:** 6 августа 2026 г.  
 **Статус:** `[x]` executed v1 slice 2026-08-06 — Master [`Office-Stage-Paper-Master-Plan.md`](Office-Stage-Paper-Master-Plan.md)
-**Evidence:** ADR-0031 · `hybrid.rs` map + Tauri `hybrid_*` commands · air-gap Class C without tenant  
+**Evidence:** ADR-0033 · `hybrid.rs` map + Tauri `hybrid_*` commands · air-gap Class C without tenant  
 **Wave ID:** `PAPER-09`  
 **Targets: Browser 🟡 · Solo ✅ · Corporate 🟡**  
 **Effort:** Epic  
@@ -64,7 +64,7 @@ Roadmap mentions offline cache / hybrid separately.
 
 | ID | Task | AC |
 |----|------|-----|
-| P09-A1 | ADR-0031 Hybrid Solo↔Drive (Accepted) | decisions table |
+| P09-A1 | ADR-0033 Hybrid Solo↔Drive (Accepted; был номер 0031) | decisions table |
 | P09-A2 | Control §6: move hybrid from «запрет» to «Paper-09» | |
 | P09-A3 | Roadmap § update | |
 | P09-A4 | Threat note: air-gap Solo without tenant stays Class C pure local | |
@@ -107,7 +107,7 @@ Roadmap mentions offline cache / hybrid separately.
 
 ## 5. Exit checklist (v1)
 
-- [x] ADR-0031 Accepted  
+- [x] ADR-0033 Accepted  
 - [x] Save local→Drive works for Docs **or** all three (Docs minimum) — Tauri `hybrid_save_to_drive` + File menu  
 - [x] Open Drive→local with confirm — `hybrid_open_from_drive` + conflict dialog  
 - [x] Air-gap Solo without login unchanged — Class C unbound banner  
