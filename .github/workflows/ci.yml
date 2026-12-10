@@ -99,7 +99,11 @@ jobs:
         # setuptools>=82 dropped that module; pin the last line that still ships it.
         run: pip install "semgrep==1.97.0" "setuptools==80.9.0"
       - name: Semgrep ERA rules (fail on ERROR severity)
-        run: semgrep --config .semgrep --error --verbose
+        # --error fails on every finding, including WARNING. Policy is
+        # fail-on-new for ERROR only; WARNING stays in the log.
+        run: |
+          semgrep --config .semgrep --verbose --severity WARNING
+          semgrep --config .semgrep --error --severity ERROR
         # Fail-on-new policy: ERROR rules block; WARNING reported.
         # Baseline snapshot: reports/security/baseline-2026-08-04.md
 
