@@ -25,10 +25,7 @@ fn parse_solid_hex(s: &str) -> Option<String> {
     while i < bytes.len() {
         if bytes[i] == b'#' {
             let after = &trimmed[i + 1..];
-            let hex_len = after
-                .chars()
-                .take_while(|c| c.is_ascii_hexdigit())
-                .count();
+            let hex_len = after.chars().take_while(|c| c.is_ascii_hexdigit()).count();
             if hex_len >= 6 {
                 if let Some(hex) = exact_hex(&format!("#{}", &after[..6])) {
                     return Some(hex);
@@ -439,7 +436,14 @@ mod tests {
         let bytes = export_odp(&deck).unwrap();
         let mut archive = ZipArchive::new(Cursor::new(&bytes)).unwrap();
         let names: Vec<String> = (0..archive.len())
-            .map(|i| archive.by_index(i).unwrap().name().to_string())
+            .map(|i| {
+                archive
+                    .by_index(i)
+                    .unwrap()
+                    .name()
+                    .unwrap_or_default()
+                    .into_owned()
+            })
             .collect();
         assert!(
             names.iter().any(|n| n.starts_with("Pictures/")),
