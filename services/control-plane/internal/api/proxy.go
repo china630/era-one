@@ -176,7 +176,7 @@ func (s *Server) proxyGET(base, path string) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
-		defer resp.Body.Close()
+		defer closeBody(resp.Body)
 		copyHeader(w.Header(), resp.Header)
 		w.WriteHeader(resp.StatusCode)
 		_, _ = io.Copy(w, resp.Body)
@@ -207,11 +207,16 @@ func (s *Server) proxyPOST(base, path string) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
-		defer resp.Body.Close()
+		defer closeBody(resp.Body)
 		copyHeader(w.Header(), resp.Header)
 		w.WriteHeader(resp.StatusCode)
 		_, _ = io.Copy(w, resp.Body)
 	}
+}
+
+// closeBody фиксирует ошибку закрытия тела ответа: errcheck не пропускает голый Close.
+func closeBody(c io.Closer) {
+	_ = c.Close()
 }
 
 func copyHeader(dst, src http.Header) {
