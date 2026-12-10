@@ -39,7 +39,7 @@ S0 docs Solo/Corp `[x]` → **S1** Lite/Missing `[x]` → **S2** core split (B0)
 Готовность Solo/Corporate → [`Office-Product-Readiness-Matrix.md`](Office-Product-Readiness-Matrix.md) § Desktop.  
 Направление после S5 (глубина сценариев, dual-target, гос/Store) → [`Office-Scenario-Depth-Control.md`](Office-Scenario-Depth-Control.md).  
 Последний executed: [Waves NX–NC](Office-Stage-SD-Wave-NX-NC-Plan.md) + [DP polish](Office-Stage-SD-Wave-DP-Plan.md) — donor extras → deep (§4.23–4.29), 2026-08-07.  
-**2026-12-07 page sheets + ribbon + line-box:** вид по умолчанию — лист A4; длинный абзац режется по строкам (widow/orphan 2/2). PDF Docs — та же сетка 6 мм. Это не `gate[x]`, не новый Scaffold ✅ и не Pilot-ready. Edition остаётся `mvp`. AuthZ/license не менялись.  
+**2026-12-07 page sheets + ribbon + line-box:** вид по умолчанию — лист A4; длинный абзац режется по строкам (widow/orphan 2/2). PDF Docs — та же сетка 6 мм. Это не `gate[x]`, не новый Scaffold ✅ и не Pilot-ready. Edition остаётся `mvp`. AuthZ/license не менялись.
 Ранее: PA–PF · TA–TF · D–M · A/B/C [archive](archive/office-stage/README.md).
 
 ---
