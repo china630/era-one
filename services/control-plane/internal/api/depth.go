@@ -63,7 +63,7 @@ func (s *Server) handleCaseBundle(w http.ResponseWriter, r *http.Request) {
 		base := serviceURL("ERA_EVENT_WRITER_URL", "http://127.0.0.1:8089")
 		resp, err := http.Get(base + "/api/timeline?node_id=" + c.NodeID + "&limit=50")
 		if err == nil {
-			defer resp.Body.Close()
+			defer closeBody(resp.Body)
 			var body any
 			if json.NewDecoder(resp.Body).Decode(&body) == nil {
 				out["timeline"] = body
@@ -72,7 +72,7 @@ func (s *Server) handleCaseBundle(w http.ResponseWriter, r *http.Request) {
 		det := serviceURL("ERA_DETECTION_URL", "http://127.0.0.1:8097")
 		er, err := http.Get(det + "/api/v1/exposure?asset_id=" + c.NodeID)
 		if err == nil {
-			defer er.Body.Close()
+			defer closeBody(er.Body)
 			var body any
 			if json.NewDecoder(er.Body).Decode(&body) == nil {
 				out["exposure"] = body
@@ -104,7 +104,7 @@ func (s *Server) handleExposureByAsset(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	defer resp.Body.Close()
+	defer closeBody(resp.Body)
 	copyHeader(w.Header(), resp.Header)
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
