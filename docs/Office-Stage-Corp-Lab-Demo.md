@@ -3,7 +3,7 @@
 **Targets: Browser ❌ · Solo ❌ (chooser) · Corporate ✅**  
 **Status:** [x] 2026-08-03 — runbook for B-corp v1 shell.  
 **Not:** continuous LocalFs↔Drive sync · Pilot field RT-O09 close · TE sign-off for shell alone.  
-**Hybrid v1 (PAPER-09):** File → Save/Open Drive when token+server_url; Class C unbound otherwise (ADR-0031).
+**Hybrid v1 (PAPER-09):** File → Save/Open Drive when token+server_url; Class C unbound otherwise (ADR-0033).
 
 ## Purpose
 

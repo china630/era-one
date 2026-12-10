@@ -486,7 +486,7 @@ fn hybrid_app_data() -> Result<PathBuf, String> {
         .ok_or_else(|| "no app data dir".into())
 }
 
-/// PAPER-09 — read Solo↔Drive binding map (ADR-0031).
+/// PAPER-09 — read Solo↔Drive binding map (ADR-0033).
 #[tauri::command]
 pub fn hybrid_map_get() -> Result<crate::hybrid::HybridMap, String> {
     let dir = hybrid_app_data()?;
@@ -522,7 +522,7 @@ pub fn hybrid_save_to_drive_preflight(
         "ok": true,
         "server_url": url,
         "profile": format!("{:?}", g.profile),
-        "note": "ADR-0031 v1: use hybrid_save_to_drive / hybrid_open_from_drive"
+        "note": "ADR-0033 v1: use hybrid_save_to_drive / hybrid_open_from_drive"
     }))
 }
 
