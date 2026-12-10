@@ -212,7 +212,7 @@ func IsTrustedAgent(r *http.Request) bool {
 	return IsTrustedAgentTrust(r, TrustFromEnv())
 }
 
-// IsTrustedAgentTrust: Bearer ERA_AGENT_TOKEN, or trusted headers + X-ERA-Actor=era-agent.
+// IsTrustedAgentTrust разрешает вызов по Bearer ERA_AGENT_TOKEN либо по доверенным заголовкам и X-ERA-Actor=era-agent.
 func IsTrustedAgentTrust(r *http.Request, mode TrustMode) bool {
 	if bearerAgent(r) {
 		return true
