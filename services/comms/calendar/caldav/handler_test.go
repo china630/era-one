@@ -146,6 +146,22 @@ END:VCALENDAR`
 	}
 }
 
+func TestWellKnownUserAllowlist(t *testing.T) {
+	h := WellKnown(store.New())
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/.well-known/caldav?user=alice@mail.gov.az", nil)
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusPermanentRedirect || rec.Header().Get("Location") != "/caldav/alice@mail.gov.az/" {
+		t.Fatalf("code %d loc %q", rec.Code, rec.Header().Get("Location"))
+	}
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodGet, "/.well-known/caldav?user=https://evil.example", nil)
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("open redirect status %d loc %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
 func normalizeICal(s string) []byte {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	lines := strings.Split(s, "\n")
