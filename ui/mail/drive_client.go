@@ -54,7 +54,7 @@ func (c *HTTPDriveClient) CreateAttachmentLink(tenantID, objectID string) (strin
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer closeBody(resp.Body)
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("drive: status %d", resp.StatusCode)
 	}
