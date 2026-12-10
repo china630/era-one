@@ -12,6 +12,15 @@ unused-ignored-advisory = "allow"
 ignore = [
   # Direct dep of era-mail-core / tonic; migrate to rustls-pki-types PemObject later.
   { id = "RUSTSEC-2025-0134", reason = "rustls-pemfile archived; thin wrapper over rustls-pki-types — migrate in follow-up" },
+  # zip ^2 max is 2.6.1; patched line is zip 9.x. Office code reads entries via ZipArchive::by_index and never calls extract/ZipStreamReader. aes-crypto is off.
+  { id = "RUSTSEC-2026-0367", reason = "no zip ^2 fix; ZipArchive::extract is not called" },
+  { id = "RUSTSEC-2026-0368", reason = "no zip ^2 fix; ZipArchive::extract is not called" },
+  { id = "RUSTSEC-2026-0369", reason = "no zip ^2 fix; ZipArchive::extract is not called" },
+  { id = "RUSTSEC-2026-0429", reason = "no zip ^2 fix; ZipArchive::extract is not called" },
+  { id = "RUSTSEC-2026-0545", reason = "no zip ^2 fix; aes-crypto feature is disabled, by_name_decrypt is not called" },
+  { id = "RUSTSEC-2026-0548", reason = "no zip ^2 fix; ZipStreamReader is not used" },
+  # Affected through curve25519-dalek 5.0.0; ed25519-dalek 2.2 only allows ^4 and 4.2.0 is yanked. AVX-512 backend is nightly-only on 4.1.3; stable builds do not compile it.
+  { id = "RUSTSEC-2026-0620", reason = "no non-yanked fix in the ^4 range; AVX-512 backend is not built on stable" },
 ]
 
 [licenses]
