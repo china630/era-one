@@ -111,6 +111,11 @@ func bearerFrom(r *http.Request) string {
 	return tok
 }
 
+// closeBody фиксирует ошибку закрытия тела ответа: errcheck не пропускает голый Close.
+func closeBody(c io.Closer) {
+	_ = c.Close()
+}
+
 func forwardAuth(req *http.Request, r *http.Request, tenantID string) {
 	if tok := bearerFrom(r); tok != "" {
 		req.Header.Set("Authorization", "Bearer "+tok)
@@ -127,7 +132,7 @@ func (s *Server) proxyPolicy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	defer resp.Body.Close()
+	defer closeBody(resp.Body)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
@@ -144,7 +149,7 @@ func (s *Server) proxyMailbox(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	defer resp.Body.Close()
+	defer closeBody(resp.Body)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
@@ -167,7 +172,7 @@ func (s *Server) proxyMessages(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	defer resp.Body.Close()
+	defer closeBody(resp.Body)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
@@ -189,7 +194,7 @@ func (s *Server) proxyMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	defer resp.Body.Close()
+	defer closeBody(resp.Body)
 	var payload struct {
 		Messages []map[string]json.RawMessage `json:"messages"`
 	}
@@ -243,7 +248,7 @@ func (s *Server) proxySend(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return
 	}
-	defer resp.Body.Close()
+	defer closeBody(resp.Body)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
