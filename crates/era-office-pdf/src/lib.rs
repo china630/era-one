@@ -1,8 +1,8 @@
 //! ERA Office PDF pipeline — shared `PdfJob` IR and render backends (ADR-0029).
 //!
-//! v1 default: `rust_basic` (pure Rust via printpdf). Optional `chrome` for headless HTML→PDF later.
+//! v1 default: `rust_basic` (pure Rust via pdf-writer). Optional `chrome` for headless HTML→PDF later.
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
 /// Source product for a PDF export job.
@@ -88,7 +88,10 @@ impl PdfJob {
             product: PdfProduct::Docs,
             title: title.into(),
             locale: String::new(),
-            pages: vec![PdfPage { lines, ..Default::default() }],
+            pages: vec![PdfPage {
+                lines,
+                ..Default::default()
+            }],
             header: None,
             footer: None,
             page_numbers: false,
@@ -114,8 +117,10 @@ pub fn render_pdf(job: &PdfJob) -> Result<Vec<u8>> {
 
 #[cfg(feature = "rust_basic")]
 fn render_rust_basic(job: &PdfJob) -> Result<Vec<u8>> {
-    use printpdf::{BuiltinFont, Mm, PdfDocument};
-    use std::io::BufWriter;
+    // printpdf 0.7 тянет lopdf 0.31 (RUSTSEC-2026-0187, парсер с неограниченной
+    // рекурсией). Экспорт только пишет PDF, поэтому берём pdf-writer и шрифты
+    // Type1 без парсера.
+    use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref};
 
     let page_size = job
         .pages
@@ -128,24 +133,11 @@ fn render_rust_basic(job: &PdfJob) -> Result<Vec<u8>> {
         .and_then(|p| p.margins.clone())
         .unwrap_or_default();
 
-    let doc_title = if job.title.is_empty() {
-        "ERA Document".to_string()
-    } else {
-        job.title.clone()
-    };
-
-    let (doc, mut current_page, mut layer) =
-        PdfDocument::new(&doc_title, Mm(page_size.width_mm), Mm(page_size.height_mm), "Layer 1");
-    let font = doc
-        .add_builtin_font(BuiltinFont::Helvetica)
-        .context("builtin font")?;
-    let font_bold = doc
-        .add_builtin_font(BuiltinFont::HelveticaBold)
-        .context("builtin bold font")?;
-
     let body_size = 11.0_f32;
     let title_size = 16.0_f32;
     let line_height_mm = 6.0_f32;
+    let width_pt = mm_to_pt(page_size.width_mm);
+    let height_pt = mm_to_pt(page_size.height_mm);
 
     let pages = if job.pages.is_empty() {
         vec![PdfPage::default()]
@@ -153,19 +145,30 @@ fn render_rust_basic(job: &PdfJob) -> Result<Vec<u8>> {
         job.pages.clone()
     };
 
+    let mut pdf = Pdf::new();
+    let catalog_id = Ref::new(1);
+    let page_tree_id = Ref::new(2);
+    let font_id = Ref::new(3);
+    let font_bold_id = Ref::new(4);
+    let mut next_id = 5i32;
+    let mut page_ids = Vec::with_capacity(pages.len());
+    let mut contents = Vec::with_capacity(pages.len());
+
     for (page_idx, page) in pages.iter().enumerate() {
-        if page_idx > 0 {
-            let (page_ref, layer_ref) = doc.add_page(Mm(page_size.width_mm), Mm(page_size.height_mm), "Layer 1");
-            current_page = page_ref;
-            layer = layer_ref;
-        }
+        let page_id = Ref::new(next_id);
+        next_id += 1;
+        let content_id = Ref::new(next_id);
+        next_id += 1;
+        page_ids.push(page_id);
+
         let mut y = page_size.height_mm - margins.top_mm;
         let x = margins.left_mm;
-        let layer_ref = doc.get_page(current_page).get_layer(layer);
+        let mut content = Content::new();
+        content.begin_text();
 
         // Documents уже разбиты по строкам; заголовок файла не съедает тело первой страницы.
         if page_idx == 0 && !job.title.is_empty() && job.product != PdfProduct::Docs {
-            write_line(&layer_ref, &font_bold, title_size, x, y, &job.title);
+            show_line(&mut content, Name(b"F2"), title_size, x, y, &job.title);
             y -= line_height_mm * 2.0;
         }
 
@@ -173,9 +176,9 @@ fn render_rust_basic(job: &PdfJob) -> Result<Vec<u8>> {
         let pages_total = pages.len();
         if let Some(ref hdr) = job.header {
             if !hdr.is_empty() {
-                write_line(
-                    &layer_ref,
-                    &font,
+                show_line(
+                    &mut content,
+                    Name(b"F1"),
                     body_size,
                     x,
                     y,
@@ -189,25 +192,25 @@ fn render_rust_basic(job: &PdfJob) -> Result<Vec<u8>> {
             if y <= margins.bottom_mm {
                 break;
             }
-            write_line(&layer_ref, &font, body_size, x, y, line);
+            show_line(&mut content, Name(b"F1"), body_size, x, y, line);
             y -= line_height_mm;
         }
 
         let footer_y = margins.bottom_mm * 0.5;
         if let Some(ref ftr) = job.footer {
             if !ftr.is_empty() {
-                write_line(
-                    &layer_ref,
-                    &font,
+                show_line(
+                    &mut content,
+                    Name(b"F1"),
                     body_size,
                     x,
                     footer_y,
                     &resolve_page_tokens(ftr, page_no, pages_total),
                 );
             } else if job.page_numbers {
-                write_line(
-                    &layer_ref,
-                    &font,
+                show_line(
+                    &mut content,
+                    Name(b"F1"),
                     body_size,
                     x,
                     footer_y,
@@ -215,21 +218,46 @@ fn render_rust_basic(job: &PdfJob) -> Result<Vec<u8>> {
                 );
             }
         } else if job.page_numbers {
-            write_line(
-                &layer_ref,
-                &font,
+            show_line(
+                &mut content,
+                Name(b"F1"),
                 body_size,
                 x,
                 footer_y,
                 &format!("{page_no}"),
             );
         }
+        content.end_text();
+        contents.push((content_id, content.finish()));
+
+        let mut page_writer = pdf.page(page_id);
+        page_writer.media_box(Rect::new(0.0, 0.0, width_pt, height_pt));
+        page_writer.parent(page_tree_id);
+        page_writer.contents(content_id);
+        let mut resources = page_writer.resources();
+        let mut fonts = resources.fonts();
+        fonts.pair(Name(b"F1"), font_id);
+        fonts.pair(Name(b"F2"), font_bold_id);
+        fonts.finish();
+        resources.finish();
+        page_writer.finish();
     }
 
-    let mut buf = Vec::new();
-    doc.save(&mut BufWriter::new(&mut buf))
-        .context("write PDF bytes")?;
-    Ok(buf)
+    pdf.catalog(catalog_id).pages(page_tree_id);
+    pdf.pages(page_tree_id)
+        .kids(page_ids)
+        .count(pages.len() as i32);
+    pdf.type1_font(font_id).base_font(Name(b"Helvetica"));
+    pdf.type1_font(font_bold_id)
+        .base_font(Name(b"Helvetica-Bold"));
+    for (content_id, bytes) in contents {
+        pdf.stream(content_id, &bytes);
+    }
+    Ok(pdf.finish())
+}
+
+fn mm_to_pt(mm: f32) -> f32 {
+    mm * 72.0 / 25.4
 }
 
 /// Resolve `{page}` / `{pages}` tokens (PAPER-04a).
@@ -239,20 +267,21 @@ pub fn resolve_page_tokens(s: &str, page: usize, pages: usize) -> String {
 }
 
 #[cfg(feature = "rust_basic")]
-fn write_line(
-    layer: &printpdf::PdfLayerReference,
-    font: &printpdf::IndirectFontRef,
+fn show_line(
+    content: &mut pdf_writer::Content,
+    font: pdf_writer::Name,
     size: f32,
     x_mm: f32,
     y_mm: f32,
     text: &str,
 ) {
-    use printpdf::Mm;
     let ascii = text
         .chars()
         .map(|c| if c.is_ascii() { c } else { '?' })
         .collect::<String>();
-    layer.use_text(ascii, size, Mm(x_mm), Mm(y_mm), font);
+    content.set_font(font, size);
+    content.set_text_matrix([1.0, 0.0, 0.0, 1.0, mm_to_pt(x_mm), mm_to_pt(y_mm)]);
+    content.show(pdf_writer::Str(ascii.as_bytes()));
 }
 
 #[cfg(test)]
@@ -261,10 +290,7 @@ mod tests {
 
     #[test]
     fn render_pdf_starts_with_magic_and_nonempty() {
-        let job = PdfJob::single_page(
-            "Smoke Test",
-            vec!["Line one".into(), "Line two".into()],
-        );
+        let job = PdfJob::single_page("Smoke Test", vec!["Line one".into(), "Line two".into()]);
         let bytes = render_pdf(&job).expect("render");
         assert!(bytes.len() > 100, "pdf too small: {}", bytes.len());
         assert_eq!(&bytes[..4], b"%PDF", "missing PDF magic");
