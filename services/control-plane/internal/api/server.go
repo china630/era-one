@@ -76,11 +76,17 @@ func (s *Server) Routes() http.Handler {
 	} {
 		from, to := redir.from, redir.to
 		mux.HandleFunc(from, func(w http.ResponseWriter, r *http.Request) {
+			if !fixedUIPath(to) {
+				http.NotFound(w, r)
+				return
+			}
+			// nosemgrep: semgrep.era.http-redirect -- to is a fixed /ui/control path from the legacy table
 			http.Redirect(w, r, to, http.StatusFound)
 		})
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" || r.URL.Path == "/ui" || r.URL.Path == "/ui/" {
+			// nosemgrep: semgrep.era.http-redirect -- constant same-origin path
 			http.Redirect(w, r, "/ui/control/", http.StatusFound)
 			return
 		}
@@ -88,6 +94,23 @@ func (s *Server) Routes() http.Handler {
 	})
 	mux.Handle("/ui/", noCacheUI(http.StripPrefix("/ui/", http.FileServer(http.Dir(uiDir())))))
 	return rbac.Middleware(mux)
+}
+
+// fixedUIPath — цели легаси-редиректов, все под /ui/control/.
+func fixedUIPath(path string) bool {
+	switch path {
+	case "/ui/control/",
+		"/ui/control/observe/",
+		"/ui/control/pam/",
+		"/ui/control/workbench/",
+		"/ui/control/provision/",
+		"/ui/control/resolve/",
+		"/ui/control/manage/",
+		"/ui/control/service/":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *Server) actor(r *http.Request) string {
