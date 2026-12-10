@@ -214,7 +214,7 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 
 	}
 
-	http.Redirect(w, r, "/oauth2/login?"+url.Values{
+	loc := "/oauth2/login?" + url.Values{
 
 		"client_id":             {clientID},
 
@@ -226,7 +226,18 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 
 		"state":                 {state},
 
-	}.Encode(), http.StatusFound)
+	}.Encode()
+
+	if !strings.HasPrefix(loc, "/oauth2/login?") || strings.ContainsAny(loc, "\r\n") {
+
+		http.Error(w, "invalid redirect", http.StatusBadRequest)
+
+		return
+
+	}
+
+	// nosemgrep: semgrep.era.http-redirect -- fixed path /oauth2/login; query is QueryEscape'd
+	http.Redirect(w, r, loc, http.StatusFound)
 
 }
 
@@ -286,15 +297,37 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 
 	}
 
+	rawRedirect := r.URL.Query().Get("redirect_uri")
+
+	clientID := r.URL.Query().Get("client_id")
+
+	if strings.ContainsAny(rawRedirect, "\r\n\x00") || !s.store.ValidateRedirect(clientID, rawRedirect) {
+
+		http.Error(w, "invalid redirect", http.StatusBadRequest)
+
+		return
+
+	}
+
+	redir, err := url.Parse(rawRedirect)
+
+	if err != nil || redir.User != nil || redir.Host == "" || (redir.Scheme != "http" && redir.Scheme != "https") {
+
+		http.Error(w, "invalid redirect", http.StatusBadRequest)
+
+		return
+
+	}
+
 	code := uuid.NewString()
 
 	s.mu.Lock()
 
 	s.codes[code] = authCode{
 
-		ClientID:    r.URL.Query().Get("client_id"),
+		ClientID:    clientID,
 
-		RedirectURI: r.URL.Query().Get("redirect_uri"),
+		RedirectURI: rawRedirect,
 
 		Challenge:   r.URL.Query().Get("code_challenge"),
 
@@ -308,8 +341,6 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Unlock()
 
-	redir, _ := url.Parse(r.URL.Query().Get("redirect_uri"))
-
 	q := redir.Query()
 
 	q.Set("code", code)
@@ -322,6 +353,7 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 
 	redir.RawQuery = q.Encode()
 
+	// nosemgrep: semgrep.era.http-redirect -- redirect_uri matched the registered client allowlist
 	http.Redirect(w, r, redir.String(), http.StatusFound)
 
 }

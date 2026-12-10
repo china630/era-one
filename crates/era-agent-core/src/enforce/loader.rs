@@ -51,11 +51,35 @@ fn env_truthy(k: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// URL политики только на настроенный control-plane (http/https), без userinfo и чужих схем.
+fn control_plane_policy_url(control_plane_url: &str) -> Result<String> {
+    let base = control_plane_url.trim().trim_end_matches('/');
+    let rest = if let Some(r) = base.strip_prefix("https://") {
+        r
+    } else if let Some(r) = base.strip_prefix("http://") {
+        r
+    } else {
+        bail!("control plane url must be http(s)");
+    };
+    if rest.is_empty()
+        || rest.contains('@')
+        || rest.contains('\\')
+        || rest.contains(' ')
+        || rest.contains('\n')
+        || rest.contains('\r')
+    {
+        bail!("control plane url rejected");
+    }
+    let host = rest.split('/').next().unwrap_or("");
+    if host.is_empty() || host.starts_with('.') || host.starts_with(':') {
+        bail!("control plane url rejected");
+    }
+    Ok(format!("{base}/api/v1/enforcement/policy"))
+}
+
 pub fn fetch_policy(control_plane_url: &str) -> Result<EnforcementPolicy> {
-    let url = format!(
-        "{}/api/v1/enforcement/policy",
-        control_plane_url.trim_end_matches('/')
-    );
+    let url = control_plane_policy_url(control_plane_url)?;
+    // nosemgrep: semgrep.era.agent-ureq-get -- http(s) URL of the configured control plane, not a vendor phone-home
     let mut req = ureq::get(&url);
     for (k, v) in policy_auth_headers()? {
         req = req.set(&k, &v);
@@ -110,6 +134,15 @@ mod tests {
             .iter()
             .any(|(k, v)| k == "Authorization" && v == "Bearer agent-tok"));
         std::env::remove_var("ERA_AGENT_TOKEN");
+    }
+
+    #[test]
+    fn policy_url_is_configured_control_plane_only() {
+        let u = control_plane_policy_url("https://cp.internal/").expect("https");
+        assert_eq!(u, "https://cp.internal/api/v1/enforcement/policy");
+        assert!(control_plane_policy_url("file:///etc/passwd").is_err());
+        assert!(control_plane_policy_url("https://user:pw@cp.local").is_err());
+        assert!(control_plane_policy_url("http:///missing-host").is_err());
     }
 
     #[test]

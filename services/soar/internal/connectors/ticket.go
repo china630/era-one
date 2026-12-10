@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net/http"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -69,12 +71,41 @@ type HostIsolator struct {
 	ScriptPath string
 }
 
+var isolateNodeID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
+
+func cleanIsolateScript(p string) (string, error) {
+	if p == "" || strings.ContainsAny(p, "\r\n\x00") || strings.Contains(p, "..") {
+		return "", fmt.Errorf("isolate: script path rejected")
+	}
+	if !filepath.IsAbs(p) || filepath.Clean(p) != p {
+		return "", fmt.Errorf("isolate: script path rejected")
+	}
+	for _, c := range p {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case c == '/' || c == '.' || c == '_' || c == '-' || c == '+':
+		default:
+			return "", fmt.Errorf("isolate: script path rejected")
+		}
+	}
+	return p, nil
+}
+
 func (h *HostIsolator) Isolate(nodeID string) (string, error) {
+	script, err := cleanIsolateScript(h.ScriptPath)
+	if err != nil {
+		return "", err
+	}
+	if !isolateNodeID.MatchString(nodeID) {
+		return "", fmt.Errorf("isolate: node id rejected")
+	}
 	var cmd *exec.Cmd
-	if strings.HasSuffix(strings.ToLower(h.ScriptPath), ".sh") {
-		cmd = exec.Command("sh", h.ScriptPath, nodeID)
+	if strings.HasSuffix(strings.ToLower(script), ".sh") {
+		// nosemgrep: semgrep.era.exec-command -- script path and node id passed the allowlist; argv is not a shell string
+		cmd = exec.Command("sh", script, nodeID)
 	} else {
-		cmd = exec.Command(h.ScriptPath, nodeID)
+		// nosemgrep: semgrep.era.exec-command -- script path and node id passed the allowlist; argv is not a shell string
+		cmd = exec.Command(script, nodeID)
 	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
