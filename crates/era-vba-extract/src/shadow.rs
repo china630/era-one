@@ -58,7 +58,7 @@ pub fn inject_shadow_vba_kind(
         let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
         let mut names: Vec<String> = Vec::new();
         for i in 0..zin.len() {
-            names.push(zin.by_index(i)?.name().to_string());
+            names.push(zin.by_index(i)?.name().unwrap_or_default().into_owned());
         }
         for name in &names {
             if name == vba_path {
@@ -190,7 +190,7 @@ mod tests {
             let opts = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
             for i in 0..zin.len() {
                 let mut f = zin.by_index(i)?;
-                let name = f.name().to_string();
+                let name = f.name().unwrap_or_default().into_owned();
                 if name == VBA_BIN_XL || name == VBA_BIN_WORD {
                     continue;
                 }

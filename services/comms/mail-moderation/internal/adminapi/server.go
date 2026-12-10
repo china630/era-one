@@ -100,6 +100,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/moderation/simulate", auth.Wrap(s.handleSimulate))
 	mux.HandleFunc("/ui/", auth.Wrap(s.handleUI))
 	mux.HandleFunc("/ui", auth.Wrap(func(w http.ResponseWriter, r *http.Request) {
+		// nosemgrep: semgrep.era.http-redirect -- constant same-origin path
 		http.Redirect(w, r, "/ui/", http.StatusFound)
 	}))
 }
