@@ -85,11 +85,13 @@ go run ./cmd/era-keygen issue -priv ./keys/vendor.key \
 
 | Ветка | Назначение |
 |---|---|
-| `dev` | Разработка продукта и staging сайта |
-| `main` | Прод-источник; push путей `site/**` триггерит публикацию |
-| `site-prod` | Только собранная статика сайта (CI, не править руками) |
+| `dev` | Единственная база для pull request: продукт и сайт в разработке. Staging сайта — push в `dev` |
+| `main` | Релиз. Сюда попадает только принятый `dev`. Push путей `site/**` в `main` триггерит публикацию сайта |
+| `site-prod` | Только собранная статика сайта (CI из `main`, не править руками) |
 
-Сайт и продуктовый код — **разные коммиты** (см. `.cursor/rules/site-commit-isolation.mdc`).
+Pull request открываются в **`dev`**. В `main` ветку не направляют. Если `dev` отстал и является предком `main`, его можно догнать только fast-forward (`git push origin main:dev` без `--force`); если это не fast-forward, push останавливают.
+
+Сайт и продуктовый код — **разные коммиты** (см. `.cursor/rules/site-commit-isolation.mdc` и [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Статус (кратко)
 

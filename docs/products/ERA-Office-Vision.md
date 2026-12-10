@@ -61,7 +61,7 @@ In-repo **LocalDev Ed25519** seal on Documents (Platform endpoints + Solo lab ke
 **≠ CryptoPro / ASAN / SİMA production** — partner broker remains roadmap (`era-sign` in `editions-shared.yaml`).  
 Runbook: [`Office-Sign-Partner-Broker.md`](../runbooks/Office-Sign-Partner-Broker.md).
 
-### Hybrid Solo↔Drive (PAPER-09 / ADR-0031)
+### Hybrid Solo↔Drive (PAPER-09 / ADR-0033)
 
 v1 Save/Open Drive from File menu (Tauri); Class C unbound when no token/server. Continuous sync out of v1.
 
