@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"era/services/ngfw/internal/policy"
@@ -45,14 +46,23 @@ func (Noop) ApplyDeny(policy.Rule) error {
 
 type NFT struct{}
 
+func dstPortArg(port uint32) (string, error) {
+	if port == 0 || port > 65535 {
+		return "", fmt.Errorf("dst_port out of range")
+	}
+	return strconv.FormatUint(uint64(port), 10), nil
+}
+
 func (NFT) Name() string { return "nftables" }
 func (NFT) ApplyDeny(r policy.Rule) error {
 	// Lab-only: add inet filter drop for dst port (best-effort, may need root).
-	if r.DstPort == 0 {
-		return fmt.Errorf("dst_port required for apply")
+	port, err := dstPortArg(r.DstPort)
+	if err != nil {
+		return err
 	}
+	// nosemgrep: semgrep.era.exec-command -- nft is a fixed binary; dport is a checked numeric argv, no shell
 	cmd := exec.Command("nft", "add", "rule", "inet", "filter", "input", "tcp", "dport",
-		fmt.Sprintf("%d", r.DstPort), "drop")
+		port, "drop")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("nft: %w (%s)", err, strings.TrimSpace(string(out)))
@@ -64,11 +74,13 @@ type IPTables struct{}
 
 func (IPTables) Name() string { return "iptables" }
 func (IPTables) ApplyDeny(r policy.Rule) error {
-	if r.DstPort == 0 {
-		return fmt.Errorf("dst_port required")
+	port, err := dstPortArg(r.DstPort)
+	if err != nil {
+		return err
 	}
+	// nosemgrep: semgrep.era.exec-command -- iptables is a fixed binary; dport is a checked numeric argv, no shell
 	cmd := exec.Command("iptables", "-A", "INPUT", "-p", "tcp", "--dport",
-		fmt.Sprintf("%d", r.DstPort), "-j", "DROP")
+		port, "-j", "DROP")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("iptables: %w (%s)", err, strings.TrimSpace(string(out)))

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -28,5 +29,23 @@ func TestTicketWebhookCreate(t *testing.T) {
 	}
 	if res.ExternalID != "T-42" {
 		t.Fatalf("got %q", res.ExternalID)
+	}
+}
+
+func TestIsolateArgAllowlist(t *testing.T) {
+	h := &HostIsolator{ScriptPath: "relative.sh"}
+	if _, err := h.Isolate("node-01"); err == nil || !strings.Contains(err.Error(), "rejected") {
+		t.Fatalf("relative script: %v", err)
+	}
+	h.ScriptPath = "/opt/era/isolate.sh"
+	if _, err := h.Isolate("node;id"); err == nil || !strings.Contains(err.Error(), "rejected") {
+		t.Fatalf("node id: %v", err)
+	}
+	if _, err := h.Isolate("-n"); err == nil {
+		t.Fatal("leading dash")
+	}
+	_, err := h.Isolate("node-01")
+	if err == nil || strings.Contains(err.Error(), "rejected") {
+		t.Fatalf("clean args should reach exec, got %v", err)
 	}
 }

@@ -63,7 +63,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 				http.NotFound(w, r)
 				return
 			}
-			http.Redirect(w, r, "/drive/", http.StatusFound)
+			redirectFixed(w, r, "/drive/")
 		})
 	}
 	if s.cfg.DriveAPIURL != "" {
@@ -76,7 +76,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	if s.cfg.MailUIURL != "" {
 		mux.Handle("/mail/", s.reverseProxy(s.cfg.MailUIURL))
 		mux.HandleFunc("/mail", func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, "/mail/", http.StatusFound)
+			redirectFixed(w, r, "/mail/")
 		})
 	}
 	if s.cfg.DocsUI != nil {
@@ -86,7 +86,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 				http.NotFound(w, r)
 				return
 			}
-			http.Redirect(w, r, "/docs/", http.StatusFound)
+			redirectFixed(w, r, "/docs/")
 		})
 	}
 	if s.cfg.DocsAPIURL != "" {
@@ -100,7 +100,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 				http.NotFound(w, r)
 				return
 			}
-			http.Redirect(w, r, "/tables/", http.StatusFound)
+			redirectFixed(w, r, "/tables/")
 		})
 	} else {
 		mux.HandleFunc("/tables", s.stubPage("ERA Tables", "P2 roadmap — .erat spreadsheets", "/tables"))
@@ -112,7 +112,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	if s.cfg.PresentationsUI != nil {
 		mux.Handle("/presentations/", http.StripPrefix("/presentations", s.cfg.PresentationsUI))
 		mux.HandleFunc("/presentations", func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, "/presentations/", http.StatusFound)
+			redirectFixed(w, r, "/presentations/")
 		})
 	}
 	if s.cfg.PresentationsAPIURL != "" {
@@ -122,7 +122,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	if s.cfg.ProjectsUI != nil {
 		mux.Handle("/projects/", http.StripPrefix("/projects", s.cfg.ProjectsUI))
 		mux.HandleFunc("/projects", func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, "/projects/", http.StatusFound)
+			redirectFixed(w, r, "/projects/")
 		})
 	}
 	if s.cfg.ProjectsAPIURL != "" {
@@ -132,12 +132,24 @@ func (s *Server) Register(mux *http.ServeMux) {
 	if s.cfg.OfficeAIUI != nil {
 		mux.Handle("/office-ai/", http.StripPrefix("/office-ai", s.cfg.OfficeAIUI))
 		mux.HandleFunc("/office-ai", func(w http.ResponseWriter, r *http.Request) {
-			http.Redirect(w, r, "/office-ai/", http.StatusFound)
+			redirectFixed(w, r, "/office-ai/")
 		})
 	}
 	if s.cfg.DocsAIURL != "" {
 		mux.Handle("/api/v1/docs-ai/", s.apiAuth(s.reverseProxy(s.cfg.DocsAIURL)))
 	}
+}
+
+// redirectFixed отправляет только на фиксированный same-origin корень приложения.
+func redirectFixed(w http.ResponseWriter, r *http.Request, path string) {
+	switch path {
+	case "/drive/", "/mail/", "/docs/", "/tables/", "/presentations/", "/projects/", "/office-ai/":
+	default:
+		http.Error(w, "invalid redirect", http.StatusBadRequest)
+		return
+	}
+	// nosemgrep: semgrep.era.http-redirect -- path is a fixed same-origin app root
+	http.Redirect(w, r, path, http.StatusFound)
 }
 
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
