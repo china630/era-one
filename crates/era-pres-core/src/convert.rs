@@ -55,10 +55,7 @@ fn parse_solid_hex(s: &str) -> Option<String> {
     while i < bytes.len() {
         if bytes[i] == b'#' {
             let after = &trimmed[i + 1..];
-            let hex_len = after
-                .chars()
-                .take_while(|c| c.is_ascii_hexdigit())
-                .count();
+            let hex_len = after.chars().take_while(|c| c.is_ascii_hexdigit()).count();
             if hex_len >= 6 {
                 if let Some(hex) = exact_hex(&format!("#{}", &after[..6])) {
                     return Some(hex);
@@ -151,11 +148,7 @@ fn notes_slide_xml(notes: &str) -> String {
     )
 }
 
-fn slide_xml(
-    slide: &ErapSlide,
-    theme_bg: Option<&str>,
-    image_rid: Option<&str>,
-) -> String {
+fn slide_xml(slide: &ErapSlide, theme_bg: Option<&str>, image_rid: Option<&str>) -> String {
     let title_xml = frame_paras_xml(&slide.title_frame);
     let body_xml = match slide.layout.as_str() {
         "title_only" => String::new(),
@@ -268,11 +261,7 @@ pub fn export_pptx(deck: &ErapDeck) -> Result<Vec<u8>> {
             ));
         }
 
-        slide_xmls.push(slide_xml(
-            slide,
-            theme_bg,
-            image_rid.as_deref(),
-        ));
+        slide_xmls.push(slide_xml(slide, theme_bg, image_rid.as_deref()));
     }
 
     let mut defaults = String::from(
@@ -364,7 +353,7 @@ pub fn import_pptx(data: &[u8]) -> Result<ErapDeck> {
     let mut names: Vec<String> = Vec::new();
     for i in 0..archive.len() {
         let f = archive.by_index(i)?;
-        let name = f.name().to_string();
+        let name = f.name().unwrap_or_default().into_owned();
         if name.starts_with("ppt/slides/slide") && name.ends_with(".xml") {
             names.push(name);
         }
@@ -447,7 +436,8 @@ mod tests {
         let mut deck = ErapDeck::empty();
         deck.slides[0].set_title_plain("Agenda");
         deck.slides[0].set_body_plain("Item");
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/az_deck.golden.txt");
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/az_deck.golden.txt");
         if std::env::var("UPDATE_GOLDEN").ok().as_deref() == Some("1") {
             std::fs::create_dir_all(path.parent().unwrap()).ok();
             std::fs::write(&path, deck.dump_plain()).unwrap();
@@ -504,7 +494,14 @@ mod tests {
         let bytes = export_pptx(&deck).unwrap();
         let mut archive = ZipArchive::new(Cursor::new(&bytes)).unwrap();
         let names: Vec<String> = (0..archive.len())
-            .map(|i| archive.by_index(i).unwrap().name().to_string())
+            .map(|i| {
+                archive
+                    .by_index(i)
+                    .unwrap()
+                    .name()
+                    .unwrap_or_default()
+                    .into_owned()
+            })
             .collect();
         assert!(
             names.iter().any(|n| n.starts_with("ppt/media/")),
