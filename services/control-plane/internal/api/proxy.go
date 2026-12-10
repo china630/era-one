@@ -135,24 +135,27 @@ func (s *Server) handleEditionProxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad upstream", http.StatusInternalServerError)
 		return
 	}
-	proxy := httputil.NewSingleHostReverseProxy(u)
-	orig := proxy.Director
-	proxy.Director = func(req *http.Request) {
-		orig(req)
-		req.URL.Path = targetPath
-		req.URL.RawPath = targetPath
-		req.Host = u.Host
-		// SEC-020: strip client trust headers; re-assert only BFF-resolved principal.
-		req.Header.Del("X-ERA-Trusted-Proxy")
-		req.Header.Del("X-ERA-Role")
-		req.Header.Del("X-ERA-Actor")
-		req.Header.Set("X-ERA-Trusted-Proxy", "1")
-		if role != "" {
-			req.Header.Set("X-ERA-Role", string(role))
-		}
-		if a := rbac.Actor(r); a != "" && a != "anonymous" {
-			req.Header.Set("X-ERA-Actor", a)
-		}
+	// Director and Rewrite must not both be set. NewSingleHostReverseProxy
+	// installs Director, which staticcheck SA1019 rejects on Go 1.26.
+	proxy := &httputil.ReverseProxy{
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			pr.SetURL(u)
+			pr.SetXForwarded()
+			pr.Out.URL.Path = targetPath
+			pr.Out.URL.RawPath = targetPath
+			pr.Out.Host = u.Host
+			// SEC-020: strip client trust headers; re-assert only BFF-resolved principal.
+			pr.Out.Header.Del("X-ERA-Trusted-Proxy")
+			pr.Out.Header.Del("X-ERA-Role")
+			pr.Out.Header.Del("X-ERA-Actor")
+			pr.Out.Header.Set("X-ERA-Trusted-Proxy", "1")
+			if role != "" {
+				pr.Out.Header.Set("X-ERA-Role", string(role))
+			}
+			if a := rbac.Actor(r); a != "" && a != "anonymous" {
+				pr.Out.Header.Set("X-ERA-Actor", a)
+			}
+		},
 	}
 	proxy.ServeHTTP(w, r)
 }
