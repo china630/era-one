@@ -7,10 +7,10 @@ publish = false
 
 [features]
 default = ["rust_basic"]
-rust_basic = ["dep:printpdf"]
+rust_basic = ["dep:pdf-writer"]
 chrome = []
 
 [dependencies]
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
-printpdf = { version = "0.7", optional = true }
+pdf-writer = { version = "0.15", optional = true }

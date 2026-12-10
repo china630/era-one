@@ -147,11 +147,32 @@ func xmlEscape(s string) string {
 	return s
 }
 
+// safePrincipal — один сегмент пути (локальное имя или email), без схемы и «..».
+func safePrincipal(user string) (string, bool) {
+	if user == "" {
+		return "alice@mail.gov.az", true
+	}
+	if len(user) > 128 || strings.Contains(user, "..") {
+		return "", false
+	}
+	for _, c := range user {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case c == '.' || c == '_' || c == '%' || c == '+' || c == '-' || c == '@':
+		default:
+			return "", false
+		}
+	}
+	return user, true
+}
+
 // WellKnown redirects /.well-known/carddav.
 func WellKnown(w http.ResponseWriter, r *http.Request) {
-	user := r.URL.Query().Get("user")
-	if user == "" {
-		user = "alice@mail.gov.az"
+	user, ok := safePrincipal(r.URL.Query().Get("user"))
+	if !ok {
+		http.Error(w, "invalid user", http.StatusBadRequest)
+		return
 	}
+	// nosemgrep: semgrep.era.http-redirect -- user is one allowlisted path segment under /carddav/
 	http.Redirect(w, r, "/carddav/"+user+"/", http.StatusPermanentRedirect)
 }

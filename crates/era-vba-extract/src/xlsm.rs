@@ -161,13 +161,17 @@ pub fn extract_xlsm_bytes(bytes: &[u8], path_label: &str) -> Result<ProjectBundl
     Ok(bundle)
 }
 
-pub(crate) fn extract_modules_from_cfb(bin: &[u8]) -> Result<(Vec<VbaModule>, Vec<String>, String)> {
+pub(crate) fn extract_modules_from_cfb(
+    bin: &[u8],
+) -> Result<(Vec<VbaModule>, Vec<String>, String)> {
     let cursor = Cursor::new(bin.to_vec());
     let mut comp = CompoundFile::open(cursor).context("open CFB")?;
     let mut entries = Vec::new();
     collect_entries(&mut comp, "/", &mut entries)?;
 
-    let is_lab = entries.iter().any(|e| e == ERA_LAB_MARKER || e == "/ERA_LAB");
+    let is_lab = entries
+        .iter()
+        .any(|e| e == ERA_LAB_MARKER || e == "/ERA_LAB");
     if is_lab || entries.iter().any(|e| e.starts_with(ERA_LAB_SRC_PREFIX)) {
         let mut modules = Vec::new();
         for e in &entries {
@@ -253,7 +257,8 @@ pub(crate) fn infer_module_kind(name: &str, source: &str) -> ModuleKind {
     if n.starts_with("sheet") || source.to_ascii_lowercase().contains("worksheet_") {
         return ModuleKind::Worksheet;
     }
-    if n.starts_with("class") || source.contains("Attribute VB_Name") && source.contains("VB_Creatable")
+    if n.starts_with("class")
+        || source.contains("Attribute VB_Name") && source.contains("VB_Creatable")
     {
         return ModuleKind::Class;
     }
@@ -296,7 +301,11 @@ fn scan_udf_formula_hits<R: Read + std::io::Seek>(zip: &mut ZipArchive<R>) -> Re
     let re = Regex::new(r#"(?:=|<f[^>]*>)\s*([A-Za-z_][A-Za-z0-9_.]*)\("#).unwrap();
     let mut hits = std::collections::BTreeSet::new();
     let names: Vec<String> = (0..zip.len())
-        .filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_string()))
+        .filter_map(|i| {
+            zip.by_index(i)
+                .ok()
+                .map(|f| f.name().unwrap_or_default().into_owned())
+        })
         .filter(|n| n.starts_with("xl/worksheets/") && n.ends_with(".xml"))
         .collect();
     for name in names {
@@ -316,10 +325,60 @@ fn scan_udf_formula_hits<R: Read + std::io::Seek>(zip: &mut ZipArchive<R>) -> Re
 
 /// Common Excel functions — not treated as UDF hits in Phase A scan.
 const EXCEL_BUILTIN: &[&str] = &[
-    "SUM", "IF", "AND", "OR", "NOT", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "COUNTIF",
-    "SUMIF", "SUMIFS", "VLOOKUP", "HLOOKUP", "INDEX", "MATCH", "XLOOKUP", "LEFT", "RIGHT", "MID",
-    "LEN", "TRIM", "UPPER", "LOWER", "TEXT", "VALUE", "DATE", "YEAR", "MONTH", "DAY", "NOW",
-    "TODAY", "ROUND", "ROUNDUP", "ROUNDDOWN", "ABS", "MOD", "INT", "CONCATENATE", "CONCAT",
-    "TEXTJOIN", "IFERROR", "ISBLANK", "ISNUMBER", "ISTEXT", "NA", "CHOOSE", "OFFSET", "INDIRECT",
-    "ROW", "COLUMN", "ROWS", "COLUMNS", "TRUE", "FALSE",
+    "SUM",
+    "IF",
+    "AND",
+    "OR",
+    "NOT",
+    "AVERAGE",
+    "MIN",
+    "MAX",
+    "COUNT",
+    "COUNTA",
+    "COUNTIF",
+    "SUMIF",
+    "SUMIFS",
+    "VLOOKUP",
+    "HLOOKUP",
+    "INDEX",
+    "MATCH",
+    "XLOOKUP",
+    "LEFT",
+    "RIGHT",
+    "MID",
+    "LEN",
+    "TRIM",
+    "UPPER",
+    "LOWER",
+    "TEXT",
+    "VALUE",
+    "DATE",
+    "YEAR",
+    "MONTH",
+    "DAY",
+    "NOW",
+    "TODAY",
+    "ROUND",
+    "ROUNDUP",
+    "ROUNDDOWN",
+    "ABS",
+    "MOD",
+    "INT",
+    "CONCATENATE",
+    "CONCAT",
+    "TEXTJOIN",
+    "IFERROR",
+    "ISBLANK",
+    "ISNUMBER",
+    "ISTEXT",
+    "NA",
+    "CHOOSE",
+    "OFFSET",
+    "INDIRECT",
+    "ROW",
+    "COLUMN",
+    "ROWS",
+    "COLUMNS",
+    "TRUE",
+    "FALSE",
 ];

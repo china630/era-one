@@ -49,8 +49,8 @@ require (
 	golang.org/x/sync v0.21.0 // indirect
 	golang.org/x/sys v0.46.0 // indirect
 	golang.org/x/text v0.38.0 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20260414002931-afd174a4e478 // indirect
-	google.golang.org/grpc v1.82.1 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa // indirect
+	google.golang.org/grpc v1.83.1 // indirect
 	gopkg.in/ini.v1 v1.67.2 // indirect
 )
 
@@ -60,8 +60,8 @@ exclude google.golang.org/genproto v0.0.0-20200825200019-8632dd797987
 
 exclude google.golang.org/genproto v0.0.0-20220822174746-9e6da59bd2fc
 
-// Workspace-wide pin (go.work applies replaces to all modules). Keep ≥ fixed GO-2026-6061.
-replace google.golang.org/grpc => google.golang.org/grpc v1.82.1
+// Workspace-wide pin (go.work applies replaces to all modules). Keep ≥ fixed GO-2026-6348.
+replace google.golang.org/grpc => google.golang.org/grpc v1.83.1
 
 replace (
 	era/contracts/gen => ../../../gen/go

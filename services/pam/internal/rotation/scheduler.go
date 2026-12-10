@@ -14,9 +14,9 @@ import (
 
 // Policy — интервал ротации по target.
 type Policy struct {
-	Target         string
-	Interval       time.Duration
-	LastRotated    map[string]time.Time
+	Target      string
+	Interval    time.Duration
+	LastRotated map[string]time.Time
 }
 
 // Scheduler периодически ротирует пароли и инвалидирует checkout.
@@ -70,7 +70,7 @@ func (s *Scheduler) rotateDue() int {
 		}
 		pw, err := randomPassword(16)
 		if err != nil {
-			log.Printf("rotation: random password: %v", err)
+			log.Printf("rotation: random credential: %v", err)
 			continue
 		}
 		if err := s.Vault.RotatePassword(meta.ID, pw); err != nil {
